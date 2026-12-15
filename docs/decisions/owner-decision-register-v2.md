@@ -1,0 +1,198 @@
+# Owner decision register — version 2
+
+- **Date:** 15 Dec 2026, evening.
+- **What it does:** records the owner's response to the strategic review, then lists every decision still open.
+- **What it replaces:** `decisions/L-owner-decision-register.md` (v1). v1 is kept as history.
+- **IDs:** unchanged from v1. New items start at O-111.
+- **Approved means approved by the owner in writing.** A recommendation stays a recommendation until it is approved.
+
+---
+
+## Part 1 — What the owner decided (recorded)
+
+| ID      | Decision                                              | Owner's wording, summarized                                                                                                                                                                       | Status                                                         | Limits                                                              |
+| ------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------- |
+| O-101   | English-only interface; user content in any language  | "English-only does not mean ASCII-only." Arabic usernames, display names, clan names and chat stay supported, with Unicode, bidi isolation, font fallback and multilingual search.                | **Approved**                                                   | —                                                                   |
+| O-102   | Two-stage migration off Arabic and RTL                | Approves the safe two-stage plan.                                                                                                                                                                 | **Approved for planning only**                                 | No code until implementation is authorized                          |
+| O-105   | PWA and web push before the first community pilot     | Installable PWA, push, service worker, Android, iOS within its limits, permission onboarding, deep links, and the listed notification types. Fallbacks are required for critical deadlines.       | **Approved**                                                   | Push is never assumed to reach every device                         |
+| O-104   | Three organizer tiers (Community, Verified, Official) | Rules as stated: verification is never paid by default; no automatic promotion on event count alone.                                                                                              | **Approved in principle**                                      | Detailed rules: doc `security/integrity-and-governance-strategy.md` |
+| O-24    | Stronger evidence standards                           | A policy each competition can configure. Automated analysis raises flags, never verdicts. Human review before serious sanctions.                                                                  | **Approved**                                                   | The mutual confirmation principle is unchanged                      |
+| O-108   | Platform-level appeals and sanctions                  | For Verified and Official competitions. Sanction types kept distinct. Serious sanctions need evidence, written reasons, authorized review and appeal. Nothing permanent from automated detection. | **Approved in principle**                                      | Detail: governance strategy §4–5                                    |
+| O-107   | Owner authority and dual approval                     | Keep owner authority. The platform must work with only one administrator. Never lock out the legitimate owner. Design two governance models (A and B).                                            | **Requirement approved. The mechanism is still open (O-111).** | —                                                                   |
+| REC-094 | Strategic review documents committed to the repo      | Separate docs branch. Documentation only. No merge. No deploy.                                                                                                                                    | **Approved**                                                   | Done: see `README` in `docs/`                                       |
+| O-52    | Brand name                                            | None approved. Screening first. Keep the current name.                                                                                                                                            | **Open**                                                       | Doc `branding/name-screening-2026-12-15.md`                         |
+| O-45    | pg-boss                                               | "Open, not unconditional." A comparison was asked for.                                                                                                                                            | **Open**                                                       | Doc `architecture/jobs-pg-boss-vs-bullmq.md`                        |
+| O-46    | Hosting                                               | Undecided. Three configurations asked for.                                                                                                                                                        | **Open**                                                       | Doc `architecture/infrastructure-and-hosting.md`                    |
+| O-1     | Design v2                                             | Still to approve. Continue the direction and prepare English versions.                                                                                                                            | **Open**                                                       | English screens are the next design deliverable                     |
+
+**New owner requirements that are now part of the specification:**
+
+- **Spectator mode is validated before it is relied on.** The core platform must work if KONAMI changes or removes the feature.
+- **Basic owner-controlled broadcasting is considered for the initial launch.** Broadcasting is never pushed into a distant release.
+- **Competitive integrity is in place before official ratings.**
+- **Match Rooms, real-time communication, evidence, mutual confirmation and disputes form one complete workflow** before any official competition.
+- **Release milestones:** development, internal alpha, closed pilot, public beta, official launch, professional broadcasting, long-term expansion. Each has measurable acceptance criteria.
+- **Role model:**
+  - A community moderator cannot change results.
+  - Competition staff cannot read unrelated private conversations.
+  - Avoid role proliferation; use permissions and scopes.
+
+---
+
+## Part 2 — Decisions handled by engineering judgment (no owner action)
+
+These are defaults engineers can set and reverse cheaply. The owner can override any of them later. They are listed so nothing disappears silently.
+
+| ID    | Item                                  | Engineering default                                                                         |
+| ----- | ------------------------------------- | ------------------------------------------------------------------------------------------- |
+| O-6   | Clan identity at match time           | Roster snapshot stores name, TAG and logo as they were                                      |
+| O-14  | Default pairing                       | Slot to slot, hidden lineups. Organizers may change it.                                     |
+| O-19  | Who hosts                             | Higher seed. Per-competition rule.                                                          |
+| O-20  | What starts `in_play`                 | The room code is shared, or the scheduled time plus a grace period                          |
+| O-22  | Size of the Match Room release        | As in roadmap v3                                                                            |
+| O-26  | A rejection with no counter-claim     | Opens a dispute                                                                             |
+| O-29  | Bearer token for the future app       | Designed now, built with the app                                                            |
+| O-47  | Malware scanning                      | ClamAV (free, self-hosted). Revisited only if memory is a problem.                          |
+| O-49  | Source-of-truth architecture document | `docs/architecture.md` plus `architecture/I-system-architecture-v2.md`                      |
+| O-103 | Date and time format                  | en-GB, 24-hour, user's time zone, Western digits                                            |
+| O-15  | Critical rules list                   | As in the spec, point 15                                                                    |
+| O-23  | Evidence retention, technical default | Archive + appeal window + 90 days. The legal retention policy still needs the owner (O-48). |
+
+---
+
+## Part 3 — All remaining owner decisions, grouped
+
+**Columns:**
+
+- **Blocks:** what cannot start until this is decided.
+- **Defer?:** whether waiting is safe, and until when.
+
+### 3.1 Product and business rules
+
+| ID    | Question                                    | Options                                                                          | Recommendation and reasoning                                         | Trade-offs                    | Depends on  | Blocks     | Defer?                 |
+| ----- | ------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------- | ----------- | ---------- | ---------------------- |
+| O-4   | Approve roadmap v3 and release milestones   | (a) As written (b) Re-order                                                      | **(a).** It follows every ordering rule the owner set.               | —                             | —           | Everything | No                     |
+| O-53  | Success measures                            | PRD §1, or adjust                                                                | **Approve.** Without them no release can be judged.                  | —                             | —           | Pilot exit | Until the pilot        |
+| O-51  | Import existing community data              | (a) Start empty (b) Opt-in clan import later                                     | **(a), then (b) after the pilot.** Clean data, and consent is clear. | Slower start                  | —           | —          | Yes                    |
+| O-110 | Position towards KONAMI's Custom Tournament | (a) Use it as an optional tool (b) Ignore it                                     | **(a), after the spectate test.** Never a dependency.                | —                             | O-106       | —          | Yes                    |
+| O-109 | Monetization path                           | Pro tools, sponsored official leagues, cosmetics; never fees, betting or wallets | **Decide after the pilot, with data**                                | No revenue plan before launch | Legal, O-34 | —          | Yes, until public beta |
+
+### 3.2 Competition formats
+
+| ID   | Question                                   | Options                                                                              | Recommendation                                       | Trade-offs                         | Depends on | Blocks            | Defer?         |
+| ---- | ------------------------------------------ | ------------------------------------------------------------------------------------ | ---------------------------------------------------- | ---------------------------------- | ---------- | ----------------- | -------------- |
+| O-16 | First formats                              | Single elimination, round robin, groups then knockout                                | **Approve.** Covers EFSC needs.                      | Swiss and double elimination later | —          | Phase 4           | No             |
+| O-12 | Knockout decider players                   | (a) Always the leaders (b) Leader, then co-leader, then a named player               | **(b).** The leader may be absent.                   | Slightly more rules text           | —          | Phase 6b          | Until Phase 6b |
+| O-13 | Captain                                    | Leader, co-leader, plus one named per competition                                    | **Approve**                                          | —                                  | —          | Phase 4           | Until Phase 4  |
+| O-9  | Leaving a clan during a locked competition | (a) Blocked (b) May leave, cannot play for another clan in that competition (c) Free | **(b).** Keeps the approved "can always leave" rule. | —                                  | —          | Phase 4           | Until Phase 4  |
+| —    | Rule template text (EFSC standard)         | Owner or EFSC writes; engineering structures it                                      | **EFSC ruleset as template 1**                       | —                                  | —          | Phase 4 templates | Until Phase 4  |
+
+### 3.3 Match operations
+
+| ID   | Question                                                                        | Options                           | Recommendation                               | Trade-offs                                 | Depends on | Blocks               | Defer?          |
+| ---- | ------------------------------------------------------------------------------- | --------------------------------- | -------------------------------------------- | ------------------------------------------ | ---------- | -------------------- | --------------- |
+| O-18 | eFootball facts: room flow, result screen contents, editable profile text field | Owner confirms in the game        | **Confirm during the spectate test session** | Without it, the room design guesses labels | —          | Phase 6 UI copy, O-5 | Until 3B design |
+| O-21 | No-show handling                                                                | Opens a case; an official decides | **Approve.** It is the integrity principle.  | Slower than auto-forfeit                   | —          | Phase 6              | Until Phase 6   |
+| O-25 | Blind mode default                                                              | Clan encounters and knockouts     | **Approve**                                  | One more step for players                  | —          | Phase 6              | Until Phase 6   |
+| O-2  | Match Room screens replace the v2 match centre                                  | Yes / no                          | **Yes**                                      | —                                          | O-1        | 3B design            | No              |
+
+### 3.4 Competitive integrity
+
+| ID         | Question                                                                                            | Options                                                                                                                   | Recommendation                                                                                      | Trade-offs                        | Depends on  | Blocks  | Defer?        |
+| ---------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------- | ----------- | ------- | ------------- |
+| O-5        | Game ID verification method                                                                         | (a) Challenge code in an editable in-game field plus a screenshot (b) Screenshot only (c) Live check on a spectated match | **(a) if the field exists (O-18); otherwise (b) plus (c) for Verified and Official events**         | (c) costs staff time              | O-18, O-106 | Phase 4 | Until Phase 4 |
+| O-27 / O-3 | Competition-level penalty scale                                                                     | Warning → game forfeit → match forfeit → disqualification                                                                 | **Approve** (E §4)                                                                                  | —                                 | —           | Phase 6 | Until Phase 6 |
+| O-28       | Higher-level reviewer                                                                               | Platform appeal reviewers (see roles)                                                                                     | **Approve**                                                                                         | —                                 | —           | Phase 6 | Until Phase 6 |
+| O-112      | Which events change global ratings                                                                  | (a) Verified and Official only (b) All                                                                                    | **(a).** Closes farming through fake cups.                                                          | Community cups feel less valuable | O-104       | Phase 8 | Until Phase 8 |
+| O-113      | Penalty and fraud thresholds: who may issue a temporary platform suspension, and its maximum length | See governance strategy §5                                                                                                | **Appeal reviewer plus owner confirmation; up to 90 days; permanent bans owner only, after appeal** | —                                 | O-111       | Phase 7 | Until Phase 7 |
+
+### 3.5 Organizer governance
+
+| ID    | Question                      | Options                                   | Recommendation                           | Trade-offs          | Depends on | Blocks    | Defer?          |
+| ----- | ----------------------------- | ----------------------------------------- | ---------------------------------------- | ------------------- | ---------- | --------- | --------------- |
+| O-114 | Verified organizer criteria   | Governance strategy §2.2                  | **Approve the criteria list**            | Slower verification | —          | Phase 4   | Until Phase 4   |
+| O-115 | Official organizers at launch | (a) Owner only (b) Owner plus named staff | **(b), with 1–3 people the owner names** | —                   | —          | The pilot | Until the pilot |
+
+### 3.6 Communication
+
+| ID                | Question                           | Options                                                | Recommendation                                                                 | Trade-offs                   | Depends on | Blocks                   | Defer?         |
+| ----------------- | ---------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------ | ---------------------------- | ---------- | ------------------------ | -------------- |
+| O-33 / O-52       | Email provider and sending domain  | Free tier first; domain after the brand                | **Choose the brand first.** Until then, a placeholder domain for staging only. | —                            | O-52       | Phase 5 production email | Until Phase 5  |
+| O-32              | Minimum age, DM defaults           | DMs off until a first official match; message requests | **Approve, with legal advice**                                                 | —                            | O-48       | Phase 10                 | Until Phase 10 |
+| O-30 / O-31 / O-7 | Chat retention; named moderators   | As in the spec                                         | **Approve; name the team before global chat**                                  | —                            | —          | Phase 10                 | Until Phase 10 |
+| O-116             | Telegram notification fallback bot | (a) Yes, optional, links only (b) No                   | **(a) after the pilot, if push opt-in on iOS is low**                          | One more channel to maintain | Phase 5    | —                        | Yes            |
+
+### 3.7 Broadcasting
+
+| ID                        | Question                                        | Options                                                                     | Recommendation                     | Trade-offs             | Depends on                                    | Blocks                              | Defer?          |
+| ------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------- | ---------------------- | --------------------------------------------- | ----------------------------------- | --------------- |
+| O-34                      | Written guidance from KONAMI                    | Ask now                                                                     | **Send the request now.**          | —                      | —                                             | Managed streaming, sponsors, prizes | No (start now)  |
+| O-106                     | Run the spectate test                           | Checklist ready                                                             | **Run it this week**               | One evening, 3 devices | —                                             | Broadcast design, REC-037           | No              |
+| O-35 / O-36 / O-37 / O-38 | Channel ownership, consent, delay default, crew | As in the spec                                                              | **Approve**                        | —                      | —                                             | Phase 7B                            | Until Phase 7B  |
+| O-117                     | Basic broadcasting at the pilot                 | (a) Yes: YouTube on the platform channel, embedded, owner-controlled (b) No | **(a).** Zero infrastructure cost. | Needs one operator     | O-34 (Stage A is allowed on listed platforms) | Phase 7B                            | Until the pilot |
+
+### 3.8 Rankings
+
+| ID    | Question                       | Options                                                                   | Recommendation                                        | Trade-offs                                               | Depends on | Blocks  | Defer?        |
+| ----- | ------------------------------ | ------------------------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------- | ---------- | ------- | ------------- |
+| O-39  | Rating method                  | Glicko-2 with the Part 08 rules                                           | **Approve**                                           | —                                                        | —          | Phase 8 | Until Phase 8 |
+| O-118 | Ratings before official launch | (a) Computed in shadow mode, shown as provisional (b) Hidden until launch | **(a).** It tests the integrity chain with real data. | Players may read provisional as final, so it is labelled | Phase 8    | —       | Until Phase 8 |
+| O-10  | Reputation                     | Positive signals only                                                     | **Approve; build after the pilot**                    | —                                                        | —          | —       | Yes           |
+
+### 3.9 Security
+
+| ID    | Question                                   | Options                                                                                                                                                                   | Recommendation                                                                 | Trade-offs                         | Depends on | Blocks      | Defer?          |
+| ----- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------- | ---------- | ----------- | --------------- |
+| O-40  | MFA scope                                  | Required for owner, admin, staff and organizers; optional for players                                                                                                     | **Approve**                                                                    | —                                  | —          | 3A          | No              |
+| O-11  | Owner role                                 | One owner, not removable through the API                                                                                                                                  | **Approve**                                                                    | —                                  | —          | 3A          | No              |
+| O-111 | Governance mechanism for high-risk actions | (a) Model A now: step-up, reason, cooling-off delay, notifications, break-glass recovery; Model B (dual approval) once there are 2+ admins (b) Dual approval from day one | **(a).** It meets "operational with one admin" and "never lock out the owner". | A delay instead of a second person | —          | 3A, Phase 7 | No              |
+| O-8   | Role model                                 | Permission matrix v2                                                                                                                                                      | **Approve**                                                                    | —                                  | —          | 3A          | No              |
+| O-48  | Terms, privacy, rules, deletion texts      | Legal advice                                                                                                                                                              | **Before the pilot**                                                           | —                                  | —          | The pilot   | Until the pilot |
+
+### 3.10 Infrastructure
+
+| ID   | Question   | Options                | Recommendation                                                                   | Trade-offs | Depends on | Blocks  | Defer?        |
+| ---- | ---------- | ---------------------- | -------------------------------------------------------------------------------- | ---------- | ---------- | ------- | ------------- |
+| O-45 | Job system | pg-boss / BullMQ       | **pg-boss** (comparison doc)                                                     | —          | —          | 3A      | No            |
+| O-46 | Hosting    | Configurations A, B, C | **Config A now (free).** Approve config B's monthly budget when the alpha nears. | —          | —          | Staging | Until Phase 5 |
+
+### 3.11 UX and design
+
+| ID  | Question                             | Options          | Recommendation                                                     | Trade-offs | Depends on | Blocks | Defer? |
+| --- | ------------------------------------ | ---------------- | ------------------------------------------------------------------ | ---------- | ---------- | ------ | ------ |
+| O-1 | Design v2 as the direction (English) | Approve / revise | **Approve, so the English versions of the core screens can start** | —          | —          | 3B     | No     |
+
+### 3.12 Branding
+
+| ID   | Question   | Options          | Recommendation                                                                                                                                                               | Trade-offs | Depends on | Blocks              | Defer?          |
+| ---- | ---------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ---------- | ------------------- | --------------- |
+| O-52 | Brand name | Screening report | **Drop Kopa, Onside and Rondo.** Screening found registered or pending marks in our field. Run professional clearance on Fixtura, or ask for a second round of coined names. | —          | —          | Domain, email, logo | Until the pilot |
+
+### 3.13 Future expansion
+
+| ID            | Question              | Options                             | Recommendation | Defer?         |
+| ------------- | --------------------- | ----------------------------------- | -------------- | -------------- |
+| O-41          | Prizes                | Records only; non-cash first        | **Approve**    | Until Phase 10 |
+| O-42          | Highlights            | Links only until O-34               | **Approve**    | Until Phase 9  |
+| O-43          | Editorial             | Later; owner names writers          | **Approve**    | Until Phase 10 |
+| O-44          | Export fields         | Minimum fields, every export logged | **Approve**    | Until Phase 6  |
+| REC-025 / 027 | 2v2 and other formats | Later                               | **Defer**      | Yes            |
+
+---
+
+## Part 4 — Batch 1: the critical decisions to take now
+
+These eight unblock the start of implementation once the owner authorizes it, plus the two free tests that change the design.
+
+| #   | ID                  | Decision to take                                                                     | My recommendation         |
+| --- | ------------------- | ------------------------------------------------------------------------------------ | ------------------------- |
+| 1   | O-4                 | Approve roadmap v3 and its seven release milestones                                  | Approve                   |
+| 2   | O-45                | pg-boss as the only job system                                                       | Approve                   |
+| 3   | O-46                | Hosting configuration A now (free, local plus CI). Config B's budget approved later. | Approve                   |
+| 4   | O-111 + O-40 + O-11 | Governance Model A (single owner, with safeguards), MFA scope, owner role            | Approve                   |
+| 5   | O-8                 | Role model from permission matrix v2                                                 | Approve                   |
+| 6   | O-1                 | Design v2 as the direction, for English versions of the core screens                 | Approve, or give feedback |
+| 7   | O-106 + O-18        | Run the 3-device spectate test and note the eFootball facts                          | Do it this week           |
+| 8   | O-34                | Send the written request to KONAMI                                                   | Send it now               |
+
+**Batch 2** follows once batch 1 is answered: O-5, O-104 detail (O-114, O-115), O-12, O-13, O-9, O-16, O-112, O-117.
