@@ -13,7 +13,8 @@
     "dashboard": "Dashboard",
     "admin": "Admin",
     "mobileNav": "Main navigation",
-    "organize": "Organize"
+    "organize": "Organize",
+    "install": "Install the app"
   },
   "home": {
     "eyebrow": "eFootball Mobile",
@@ -116,7 +117,10 @@
     "passwordChanged": "Password changed. Other devices were signed out.",
     "sessions": "Sessions",
     "logout": "Log out",
-    "logoutAll": "Log out of all devices"
+    "logoutAll": "Log out of all devices",
+    "installTitle": "Use it like an app",
+    "installBody": "Add the platform to your home screen.",
+    "installCta": "Install the app"
   },
   "errors": {
     "VALIDATION_FAILED": "Please check the highlighted fields.",
@@ -802,5 +806,25 @@
     "overturn": "Overturn",
     "uphold": "Keep the decision",
     "appealTitle": "Decide the appeal from {username}"
+  },
+  "pwa": {
+    "updateReady": "A new version is available.",
+    "reload": "Reload",
+    "installTitle": "Install the app",
+    "installIntro": "Add the platform to your home screen to open it like an app, full screen. It's the same site, and match notifications will need it on iPhone.",
+    "promptBody": "Your browser can install the app now.",
+    "installButton": "Install the app",
+    "alreadyInstalled": "You're using the installed app.",
+    "iosTitle": "iPhone and iPad (Safari)",
+    "ios1": "Tap the Share button in Safari's toolbar.",
+    "ios2": "Choose Add to Home Screen, then Add.",
+    "ios3": "Open the platform from the new icon on your home screen.",
+    "iosNotifications": "On iPhone, notifications work only in the installed app, from iOS 16.4.",
+    "androidTitle": "Android (Chrome)",
+    "android1": "Tap Install the app above, or open Chrome's menu (⋮) and choose Install app.",
+    "android2": "Open the platform from the new icon.",
+    "desktopTitle": "Computer (Chrome or Edge)",
+    "desktop1": "Click the install icon at the end of the address bar, or use Install the app above.",
+    "optional": "Installing is optional. Everything works in the browser too."
   }
 }

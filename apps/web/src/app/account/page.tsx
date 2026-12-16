@@ -6,7 +6,8 @@ import {
   type SessionsResponse,
 } from '@efp/contracts';
 import { getFormatter, getTranslations } from '@/lib/copy';
-import { Card } from '@/components/ui';
+import { buttonClass, Card } from '@/components/ui';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getCurrentUser, serverGetOr404 } from '@/lib/session';
 import { SessionList } from './session-list';
@@ -97,6 +98,16 @@ export default async function AccountPage() {
         <div className="mt-4 border-t border-line pt-4">
           <SessionActions />
         </div>
+      </Card>
+
+      <Card className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="font-semibold">{t('installTitle')}</p>
+          <p className="text-sm text-ink-muted">{t('installBody')}</p>
+        </div>
+        <Link href="/install" className={buttonClass('secondary')}>
+          {t('installCta')}
+        </Link>
       </Card>
     </div>
   );

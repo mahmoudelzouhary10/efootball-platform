@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from 'next';
 import { getTranslations } from '@/lib/copy';
 import type { ReactNode } from 'react';
 import { preload } from 'react-dom';
+import { ServiceWorker } from '@/components/pwa';
 import { SiteHeader } from '@/components/site-header';
 import { getCurrentUser } from '@/lib/session';
 
@@ -14,6 +15,10 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: { default: t('appName'), template: `%s · ${t('appName')}` },
     description: t('description'),
+    applicationName: t('appName'),
+    appleWebApp: { capable: true, title: 'eFootball', statusBarStyle: 'default' },
+    icons: { apple: '/icons/apple-touch-icon.png' },
+    formatDetection: { telephone: false },
   };
 }
 
@@ -38,6 +43,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </a>
         <SiteHeader user={user} />
         <main id="main">{children}</main>
+        <ServiceWorker />
       </body>
     </html>
   );
