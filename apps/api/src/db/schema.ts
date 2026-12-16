@@ -175,6 +175,46 @@ export const userRoles = pgTable(
   ],
 );
 
+export const ROLE_CHANGE_STATUSES = ['pending', 'cancelled', 'applied'] as const;
+export type RoleChangeStatus = (typeof ROLE_CHANGE_STATUSES)[number];
+
+/**
+ * Delayed role grants (governance Model A): an admin appointment waits 24 hours, during which
+ * the owner is notified and can cancel it. The pending admin has no privilege until applied.
+ * Applying and cancelling both lock the row, so exactly one of them wins.
+ */
+export const pendingRoleChanges = pgTable(
+  'pending_role_changes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    targetUserId: uuid('target_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    role: text('role').$type<'admin'>().notNull(),
+    requestedBy: uuid('requested_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    reason: text('reason').notNull(),
+    status: text('status').$type<RoleChangeStatus>().notNull().default('pending'),
+    createdAt: createdAt(),
+    effectiveAt: timestamp('effective_at', { withTimezone: true }).notNull(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'restrict' }),
+    cancelReason: text('cancel_reason'),
+  },
+  (t) => [
+    check('ck_pending_role_change_role', sql`${t.role} IN ('admin')`),
+    check('ck_pending_role_change_status', sql`${t.status} IN ('pending', 'cancelled', 'applied')`),
+    check('ck_pending_role_change_delay', sql`${t.effectiveAt} > ${t.createdAt}`),
+    uniqueIndex('uq_pending_role_change_open')
+      .on(t.targetUserId, t.role)
+      .where(sql`${t.status} = 'pending'`),
+    index('ix_pending_role_change_due')
+      .on(t.effectiveAt)
+      .where(sql`${t.status} = 'pending'`),
+  ],
+);
+
 /**
  * Break-glass recovery for the owner (O-107: the owner is never locked out). Only the SHA-256
  * of the token is stored. Used only by the server CLI `owner:recover`; no HTTP route reads it.
