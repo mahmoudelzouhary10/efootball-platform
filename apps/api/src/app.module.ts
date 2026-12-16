@@ -2,6 +2,7 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { Clock, SystemClock } from './common/clock';
 import { ProblemFilter } from './common/errors/problem.filter';
+import { LoggingModule } from './common/logging/logging.module';
 import { RateLimiter } from './common/rate-limit/rate-limiter.service';
 import { RedisModule } from './common/redis/redis.module';
 import { OriginCheckMiddleware } from './common/security/origin-check.middleware';
@@ -30,6 +31,7 @@ class CoreModule {}
 @Module({
   imports: [
     ConfigModule,
+    LoggingModule,
     DbModule,
     RedisModule,
     CoreModule,

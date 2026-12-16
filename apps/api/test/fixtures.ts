@@ -21,7 +21,7 @@ export async function verifiedUser(h: Harness, username: string): Promise<Actor>
   const cookie = sessionCookie(res)!;
   const verify = await h.http
     .post(`${API}/auth/verify-email`)
-    .send({ token: tokenFromMail(h.mailer, email) });
+    .send({ token: await tokenFromMail(h, email) });
   expect(verify.status).toBe(204);
   return { username, cookie };
 }

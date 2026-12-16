@@ -19,6 +19,9 @@ const envSchema = z.object({
   HIBP_ENABLED: bool.default(false),
   /** Directory for uploaded images (LocalDiskStorage). Mount a persistent volume in production. */
   MEDIA_DIR: z.string().default('var/media'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  /** Development only: human-readable logs through pino-pretty. */
+  LOG_PRETTY: bool.default(true),
 });
 
 export type AppConfig = z.infer<typeof envSchema> & {

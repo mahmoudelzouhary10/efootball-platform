@@ -1,12 +1,15 @@
 import 'reflect-metadata';
+import { Writable } from 'node:stream';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { sql } from 'drizzle-orm';
 import type Redis from 'ioredis';
+import { Logger } from 'nestjs-pino';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { Clock } from '../src/common/clock';
+import { LOG_DESTINATION } from '../src/common/logging/logging.module';
 import { REDIS } from '../src/common/redis/redis.module';
 import { DB, Database } from '../src/db/db.module';
 import { Mailer, MemoryMailer } from '../src/modules/mail/mailer';
@@ -35,6 +38,10 @@ export interface Harness {
   redis: Redis;
   mailer: MemoryMailer;
   clock: FakeClock;
+  /** Every log line written since the last reset, as newline-delimited JSON. */
+  logs(): string;
+  /** Runs every queued background job now, in this process, until the queues are empty. */
+  drainJobs(): Promise<void>;
   reset(): Promise<void>;
   close(): Promise<void>;
 }
@@ -44,15 +51,25 @@ export async function createHarness(): Promise<Harness> {
   applyTestEnv();
   const mailer = new MemoryMailer();
   const clock = new FakeClock();
+  const logLines: string[] = [];
+  const logSink = new Writable({
+    write(chunk: Buffer, _enc, done) {
+      logLines.push(chunk.toString());
+      done();
+    },
+  });
 
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(Mailer)
     .useValue(mailer)
     .overrideProvider(Clock)
     .useValue(clock)
+    .overrideProvider(LOG_DESTINATION)
+    .useValue(logSink)
     .compile();
 
-  const app = moduleRef.createNestApplication({ bodyParser: false, logger: ['error'] });
+  const app = moduleRef.createNestApplication({ bodyParser: false, bufferLogs: true });
+  app.useLogger(app.get(Logger));
   configureApp(app);
   await app.init();
 
@@ -66,7 +83,12 @@ export async function createHarness(): Promise<Harness> {
     redis,
     mailer,
     clock,
+    logs: () => logLines.join(''),
+    async drainJobs() {
+      // Background jobs arrive in P01-03; until then this is a no-op.
+    },
     async reset() {
+      logLines.length = 0;
       await db.execute(
         sql`TRUNCATE users, sessions, auth_tokens, user_roles, audit_logs, media, player_profiles, clans, clan_applications, clan_memberships, clan_invitations, clan_join_requests RESTART IDENTITY CASCADE`,
       );
@@ -80,9 +102,13 @@ export async function createHarness(): Promise<Harness> {
   };
 }
 
-/** Extracts the `token` query parameter from the last email sent to an address. */
-export function tokenFromMail(mailer: MemoryMailer, to: string): string {
-  const msg = mailer.lastTo(to);
+/**
+ * Extracts the `token` query parameter from the last email sent to an address.
+ * Runs queued jobs first: emails are sent by a background job, not by the request.
+ */
+export async function tokenFromMail(h: Harness, to: string): Promise<string> {
+  await h.drainJobs();
+  const msg = h.mailer.lastTo(to);
   if (!msg) throw new Error(`No email sent to ${to}`);
   const match = /token=([A-Za-z0-9_-]+)/.exec(msg.text);
   if (!match?.[1]) throw new Error('No token in email');

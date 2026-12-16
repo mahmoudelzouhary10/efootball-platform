@@ -10,6 +10,9 @@ export const TEST_ENV = {
   MAIL_TRANSPORT: 'log',
   HIBP_ENABLED: 'false',
   MEDIA_DIR: '/tmp/efp-test-media',
+  // Everything is logged (to memory) so tests can prove secrets never reach the logs.
+  LOG_LEVEL: 'debug',
+  LOG_PRETTY: 'false',
 } as const;
 
 export function applyTestEnv(): void {
