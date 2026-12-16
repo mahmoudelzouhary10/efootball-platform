@@ -2,8 +2,11 @@
 
 **Read this first in any new session.** It is the single place that says where the project stands. Update it at every meaningful milestone.
 
-- **Last updated:** 16 Dec 2026, by Claude, after the Phase 01 acceptance review.
-- **Stage:** **Phase 01 accepted by Claude's review and open for the owner's review as draft PR #1** (https://github.com/mahmoudelzouhary10/efootball-platform/pull/1). It is not merged or deployed. The Phase 02 scope is proposed in `roadmap/backlog.md` §3b; implementing it needs the owner's approval.
+- **Last updated:** 16 Dec 2026, evening, by Claude.
+- **Stage:** **Phase 01 merged into `main` (`c755122`).** Phase 02 is implemented for P02-01 to P02-05 on `feat/phase-02-identity-organizers-pwa`.
+  - **Phase 02 is not complete:** P02-06 (design rollout) waits for O-1.
+  - Not merged, not deployed.
+  - Three design directions for O-1 are on the `design/exploration` branch.
 - **Owner decisions approved on 16 Dec 2026:** O-4 (sequence), O-45 (pg-boss, after the transactional test passed), O-111 with O-40 and O-11 (governance Model A, MFA, owner role), O-8 (roles added progressively), and all 13 Phase 01 tasks.
 
 ## 1. Where things are
@@ -16,6 +19,28 @@
 | Deployed              | Nothing. No paid service is active.                                                                                                   |
 
 ## 2. Verified results
+
+**Phase 02, 16 Dec 2026, at `16015fc`:**
+
+- Real Postgres 16 and Redis 7, Node 22, system Chrome.
+
+| Check                                  | Phase 01 baseline | Now                            |
+| -------------------------------------- | ----------------- | ------------------------------ |
+| Contracts                              | 25                | 25 / 25                        |
+| Web unit (new)                         | —                 | 8 / 8                          |
+| API unit and integration               | 254               | 311 / 311 (27 files)           |
+| End-to-end, desktop + mobile           | 42                | 56 / 56                        |
+| **Total**                              | **321**           | **400 / 400**                  |
+| Typecheck, format, `pnpm audit --prod` | pass              | pass, no known vulnerabilities |
+| Migrations                             | 0000–0008         | 0000–0011, no drift            |
+
+- **New tests:** MFA reset (17), Game ID (25), organizers (13), cache headers (2), migration backfill check, web copy (8), and e2e recovery, verification, organizers and PWA (7 journeys × 2 viewports).
+- **No existing test was removed or weakened.**
+- **Bugs the new tests found and that are fixed:**
+  - Cancel and expiry restored the wrong verification status.
+  - An organizer appeal attached to an outdated decision.
+  - The first service-worker install reloaded the page.
+  - A 201 with an empty body broke the web client.
 
 **Acceptance review, 16 Dec 2026, at `e902fa2`:**
 
@@ -49,6 +74,17 @@ Changed tests: the 24 original end-to-end tests now use the English labels; thei
 
 Not verified here: the CI `docker-dev-env` job (no Docker in this workspace), Lighthouse, real phones, a real SMTP provider.
 
+## 2b. Phase 02 task status
+
+| Task                                           | Status                                                                                                                              | Commit               |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| P02-01 MFA recovery (O-120)                    | done                                                                                                                                | `06a3fc4`            |
+| P02-02 English-only stage 2                    | done                                                                                                                                | `8001d32`            |
+| P02-03 PWA foundation                          | done                                                                                                                                | `16015fc`            |
+| P02-04 Game ID verification (O-5, O-18, O-122) | done. The live in-game challenge is built but **off** (`GAME_ID_LIVE_CHALLENGE_ENABLED=false`) until O-18 is confirmed in the game. | `06a3fc4`            |
+| P02-05 Organizer tiers (O-114, O-115)          | done. The platform-experience path is blocked until competitions exist (P03).                                                       | `d7fa742`, `4243094` |
+| P02-06 Design rollout                          | **blocked by O-1.** Three directions are in `design/exploration`.                                                                   | —                    |
+
 ## 3. Phase 01 task status
 
 | Task   | Status | Commit               | Tests added (all passing)                                                                                                                               |
@@ -78,30 +114,34 @@ Not verified here: the CI `docker-dev-env` job (no Docker in this workspace), Li
 - **Staff sign-in alerts compare browser and system only**, not location.
 - **Step-up and MFA are not offered to the future Flutter app** (bearer tokens, O-29) yet.
 
+- **Phase 02 limitations:**
+  - A Game ID taken by a squatter can be re-verified or revoked after a conflict claim, but nothing releases it to the claimant (O-123).
+  - Account sharing can't be detected.
+  - Evidence recordings are links, not uploads.
+  - Times show in UTC.
+  - Eligibility (O-122) is enforced where it applies today (Verified and Official organizers). Competitions, rosters and rankings call `GameIdentityService.assertEligible` from Phase 03.
+  - Web Push is Phase 04.
+- **MFA reset:** if one attacker controls both the password and the email inbox, the defences are the reviewer, the owner's notice and the 24-hour window.
+
 ## 5. Technical debt
 
-- next-intl is still in 51 files: 47 `useTranslations`, 49 `getTranslations`, 19 `setRequestLocale`, 450 strings. It is removed in P02-02, separately from the design rollout.
 - The web typecheck includes `.next/types`, so a stale local `.next` folder can break it (`rm -rf apps/web/.next`).
 - pg-boss runs inside the API process; a separate worker process is a deployment option later (same code).
 - The e2e suite creates one owner per run and shares it between tests.
 
 ## 6. Outstanding decisions
 
-**Blocking Phase 02:**
-
-- O-1: design v2.1 as the direction. Preview: branch `design/exploration`, kept separate from the app branch by the owner's rule.
-- O-5 with O-18: the Game ID verification method, and confirming the in-game facts.
-- O-114 and O-115: the Verified organizer criteria, and Official organizers.
-- New, O-120: who may approve an MFA reset.
-- New, O-122: whether a Verified Game ID is required for organizer-run competitions and official rosters.
-
-Recommendations are in `roadmap/backlog.md` §3b. Before Phase 03: O-16, O-13, O-9. Full list: `decisions/owner-decision-register-v2.md`, Part 0.
+- **O-1:** choose a design direction (A Matchday, B Broadcast, C Clubhouse). This blocks P02-06.
+- **O-18:** confirm in the game what another player sees in User Details (team name, User ID) and the team-name length. Until then the live challenge stays off.
+- **New, O-123:** how to release a Game ID from a profile that doesn't own it after an upheld conflict.
+- **New, O-124:** whether to merge Phase 02 now without P02-06, or wait for P02-06.
+- **Before Phase 03:** O-16, O-13, O-9.
 
 ## 7. Next recommended action
 
-1. The owner reviews draft PR #1 and approves, or doesn't approve, the merge into `main`.
-2. The owner approves the v2.1 design (O-1) and decides O-5, O-18, O-114, O-115, O-120 and O-122.
-3. With approval, Phase 02 runs in this order: P02-01 → P02-02 → P02-03 → P02-04 → P02-05 → P02-06 (backlog §3b).
+1. The owner chooses the design direction (O-1). P02-06 then follows.
+2. The owner confirms the in-game facts (O-18).
+3. With approval, the owner opens and merges the Phase 02 PR.
 
 ## 8. How to run Phase 01 locally
 

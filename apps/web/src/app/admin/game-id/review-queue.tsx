@@ -121,7 +121,7 @@ export function ReviewQueue({
                   </div>
                   <dl className="grid gap-3 text-sm sm:grid-cols-3">
                     <div>
-                      <dt className="text-ink-muted">{tg('current')}</dt>
+                      <dt className="text-ink-muted">{t('gameId')}</dt>
                       <dd className="kit-tag" dir="ltr">
                         {v.gameId}
                       </dd>

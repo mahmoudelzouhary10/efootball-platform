@@ -54,6 +54,15 @@ Every open decision below, sorted into three groups. The detail for each one sta
 | P02-02, P02-03 | **Approved** as proposed (backlog §3b).                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Phase 02       | **Authorized:** P02-01 to P02-05 on `feat/phase-02-identity-organizers-pwa`, branched from the merged `main`. P02-06 waits for O-1. Anything that depends on unconfirmed in-game capabilities stays configurable or blocked. Phase 02 isn't merged without approval.                                                                                                                                                                                                                                 |
 
+**Open after Phase 02 implementation (16 Dec 2026):**
+
+| ID    | Question                                                              | Recommendation                                                                                                                                  |
+| ----- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| O-1   | Design direction                                                      | **B, Broadcast**, with the inline match events and the mobile report sheet from C (`design/exploration`, README)                                |
+| O-18  | In-game facts for the live challenge                                  | The owner checks them with two accounts. Until then: recording and live call only.                                                              |
+| O-123 | Releasing a Game ID squatted on another profile after an upheld claim | The owner approves a release, with a reason. The holder's profile keeps a record that the ID was released. The claimant then verifies normally. |
+| O-124 | Merge Phase 02 before or after P02-06                                 | Merge P02-01 to P02-05 now (they don't depend on the design), and do P02-06 in its own PR                                                       |
+
 **Engineering evaluation of O-115 (the appointment delay):**
 
 - An Official appointment takes effect **immediately**. There is no 24-hour wait, for three reasons:

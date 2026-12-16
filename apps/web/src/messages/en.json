@@ -693,7 +693,8 @@
     "dismiss": "Dismiss",
     "requireAgain": "Holder must verify again",
     "revoke": "Revoke holder's verification",
-    "conflictTitle": "Decide the claim on {gameId}"
+    "conflictTitle": "Decide the claim on {gameId}",
+    "gameId": "Game ID"
   },
   "organizer": {
     "title": "Organize competitions",
