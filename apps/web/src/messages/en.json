@@ -12,7 +12,8 @@
     "clans": "Clans",
     "dashboard": "Dashboard",
     "admin": "Admin",
-    "mobileNav": "Main navigation"
+    "mobileNav": "Main navigation",
+    "organize": "Organize"
   },
   "home": {
     "eyebrow": "eFootball Mobile",
@@ -193,7 +194,13 @@
     "REVIEWER_CONFLICT": "You have a conflict of interest here. Another reviewer must decide.",
     "APPEAL_NOT_ALLOWED": "This decision can't be appealed.",
     "GAME_ID_VERIFICATION_REQUIRED": "A verified Game ID is required for this.",
-    "CONFLICT_EXISTS": "You already have an open claim on this Game ID."
+    "CONFLICT_EXISTS": "You already have an open claim on this Game ID.",
+    "ORGANIZER_POLICY_REQUIRED": "Accept the Organizer Integrity Policy first.",
+    "ORGANIZER_NOT_ELIGIBLE": "Not every criterion is met yet.",
+    "ORGANIZER_APPLICATION_OPEN": "Your application is already being reviewed.",
+    "ORGANIZER_STATE": "That isn't possible in the current state.",
+    "ORGANIZER_REAPPLY_WAIT": "You can apply again 30 days after a rejection.",
+    "NOT_AVAILABLE_YET": "This isn't available yet."
   },
   "common": {
     "cancel": "Cancel",
@@ -298,7 +305,10 @@
     "viewClan": "Clan page",
     "yourRole": "Your role",
     "memberSince": "Member since {date}",
-    "verifyGameId": "Verify your Game ID"
+    "verifyGameId": "Verify your Game ID",
+    "organizeTitle": "Organize competitions",
+    "organizeBody": "Community, Verified and Official organizer tiers. Never connected to platform administration.",
+    "organizeCta": "Organizer page"
   },
   "clans": {
     "title": "Clans",
@@ -433,7 +443,9 @@
     "mfaResets": "Two-step resets",
     "mfaResetsBody": "Review requests from people who lost their authenticator.",
     "gameIdReview": "Game ID verification",
-    "gameIdReviewBody": "Verifications, appeals and ownership claims."
+    "gameIdReviewBody": "Verifications, appeals and ownership claims.",
+    "organizers": "Organizers",
+    "organizersBody": "Applications, tiers, suspensions and appeals."
   },
   "security": {
     "title": "Two-step verification",
@@ -678,5 +690,117 @@
     "requireAgain": "Holder must verify again",
     "revoke": "Revoke holder's verification",
     "conflictTitle": "Decide the claim on {gameId}"
+  },
+  "organizer": {
+    "title": "Organize competitions",
+    "intro": "Three tiers: Community, Verified and Official. Being an organizer never gives you any platform administration rights. Competitions themselves arrive in the next phase.",
+    "tier": {
+      "community": "Community organizer",
+      "verified": "Verified Organizer",
+      "official": "Official Organizer"
+    },
+    "suspended": "Suspended",
+    "notYet": "Not an organizer yet",
+    "policyTitle": "Organizer Integrity Policy",
+    "policyVersion": "Version {version}",
+    "policyConsequences": "Breaking the policy can lead to a warning, a suspension or revocation of your tier. Every decision has a written reason and can be appealed once.",
+    "accept": "I accept the policy",
+    "acceptNeedsMfa": "Turn on two-step verification on your account page first.",
+    "criteriaTitle": "Verified Organizer criteria",
+    "criteria": {
+      "gameIdVerified": "Verified Game ID",
+      "mfa": "Two-step verification on",
+      "policy": "Current integrity policy accepted",
+      "cleanHistory": "No integrity sanction in the last 12 months",
+      "accountAge": "Account at least 30 days old",
+      "experience": "At least 2 competitions organized before, with evidence"
+    },
+    "waivable": "The owner may make an exception",
+    "applyTitle": "Apply to become a Verified Organizer",
+    "applyBody": "A member of the platform team reviews every application by hand. It's free. Creating competitions alone never counts as experience.",
+    "evidenceTitle": "Competitions you organized",
+    "evidenceName": "Competition name",
+    "evidenceUrl": "Link (https)",
+    "evidenceRole": "Your role",
+    "addEvidence": "Add a competition",
+    "removeEvidence": "Remove",
+    "statement": "Tell us about your experience",
+    "statementHint": "At least 50 characters.",
+    "submit": "Send the application",
+    "submitted": "Your application was sent.",
+    "appStatus": {
+      "pending": "Under review",
+      "approved": "Approved",
+      "rejected": "Not accepted",
+      "withdrawn": "Withdrawn"
+    },
+    "withdraw": "Withdraw the application",
+    "decision": "Reason given: {reason}",
+    "appealTitle": "Appeal this decision",
+    "appealBody": "You can appeal once within 30 days. Someone other than the person who decided reviews it.",
+    "appealStatement": "Why should it be reviewed again?",
+    "appealSend": "Send the appeal",
+    "appealOpen": "Your appeal is waiting for review.",
+    "historyTitle": "History",
+    "action": {
+      "policy_accepted": "Accepted the integrity policy",
+      "community_joined": "Became a Community organizer",
+      "verified_approved": "Approved as a Verified Organizer",
+      "application_rejected": "Application not accepted",
+      "suspended": "Suspended",
+      "reinstated": "Suspension lifted",
+      "verified_revoked": "Verified status revoked",
+      "official_appointed": "Appointed Official Organizer",
+      "official_removed": "Official status removed",
+      "appeal_overturned": "Appeal accepted"
+    },
+    "policyPoint": {
+      "p1": "Publish the rules before registration opens, and change them only through the platform's correction process.",
+      "p2": "Never decide a dispute, result or seeding that involves you, your clan or someone close to you.",
+      "p3": "Never award a match because one side reported first or the other stayed silent.",
+      "p4": "Keep private evidence and messages private.",
+      "p5": "Never ask anyone for passwords, login codes or access to a game account.",
+      "p6": "Don't arrange results, hide entries or change rules after registration closes.",
+      "p7": "Finish what you start, or tell the platform so the competition is closed fairly.",
+      "p8": "Follow staff decisions on disputes and appeal them through the platform."
+    }
+  },
+  "organizerAdmin": {
+    "title": "Organizers",
+    "intro": "Applications are decided by an admin or the owner. Every criterion is checked again by the server when you decide. Only the owner can grant exceptions to account age or experience, or appoint Official Organizers.",
+    "tabs": {
+      "applications": "Applications",
+      "organizers": "Organizers",
+      "appeals": "Appeals"
+    },
+    "empty": "Nothing here.",
+    "experience": "Experience",
+    "statement": "Statement",
+    "approve": "Approve",
+    "reject": "Not accepted",
+    "approveTitle": "Approve {username} as a Verified Organizer",
+    "rejectTitle": "Don't accept the application from {username}",
+    "exceptions": "Owner exceptions",
+    "exceptionAge": "Waive account age",
+    "exceptionExperience": "Waive experience",
+    "exceptionReason": "Why the exception is justified",
+    "reason": "Reason",
+    "reasonHint": "Recorded in the audit log and sent to the person.",
+    "suspend": "Suspend",
+    "reinstate": "Lift suspension",
+    "revoke": "Revoke tier",
+    "makeOfficial": "Make Official",
+    "removeOfficial": "Remove Official",
+    "appointTitle": "Appoint an Official Organizer",
+    "appointBody": "Owner only. Takes effect at once and is recorded. The person needs a verified Game ID, two-step verification and the accepted policy.",
+    "username": "Username",
+    "appoint": "Appoint",
+    "actionTitle": "{action}: {username}",
+    "conflict": "Conflict of interest: another person must decide.",
+    "since": "Since {date}",
+    "originalBy": "Decided by {username}: {reason}",
+    "overturn": "Overturn",
+    "uphold": "Keep the decision",
+    "appealTitle": "Decide the appeal from {username}"
   }
 }

@@ -64,7 +64,9 @@ export async function apiUploadImage(
 async function parse<T>(res: Response): Promise<T> {
   if (!res.ok) throw await toApiError(res);
   if (res.status === 204 || res.status === 202) return undefined as T;
-  return (await res.json()) as T;
+  // Any other success may still have no body; never turn that into an error.
+  const text = await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 async function toApiError(res: Response): Promise<ApiError> {

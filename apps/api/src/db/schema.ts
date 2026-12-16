@@ -874,3 +874,153 @@ export const gameIdConflicts = pgTable(
       .where(sql`${t.status} = 'open'`),
   ],
 );
+
+// ── Organizers (P02-05, O-114, O-115). Owned by the organizers module. ───────
+
+/** Versioned acceptance of a platform policy. A new version must be accepted again. */
+export const policyAcceptances = pgTable(
+  'policy_acceptances',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    policy: text('policy').$type<'organizer_integrity'>().notNull(),
+    version: text('version').notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.policy, t.version] }),
+    check('ck_policy_name', sql`${t.policy} IN ('organizer_integrity')`),
+  ],
+);
+
+/**
+ * Organizer standing. Separate from platform roles on purpose (O-115): no tier ever grants a
+ * platform permission. `verified_at` remembers a Verified approval, so removing Official
+ * status returns the person to Verified rather than Community.
+ */
+export const organizerProfiles = pgTable(
+  'organizer_profiles',
+  {
+    userId: uuid('user_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tier: text('tier')
+      .$type<'community' | 'verified' | 'official'>()
+      .notNull()
+      .default('community'),
+    status: text('status').$type<'active' | 'suspended'>().notNull().default('active'),
+    tierSince: timestamp('tier_since', { withTimezone: true }).notNull().defaultNow(),
+    verifiedAt: timestamp('verified_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('ck_organizer_tier', sql`${t.tier} IN ('community', 'verified', 'official')`),
+    check('ck_organizer_status', sql`${t.status} IN ('active', 'suspended')`),
+    check(
+      'ck_organizer_verified',
+      sql`${t.tier} = 'community' OR ${t.verifiedAt} IS NOT NULL OR ${t.tier} = 'official'`,
+    ),
+  ],
+);
+
+export type OrganizerApplicationStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn';
+
+export const organizerApplications = pgTable(
+  'organizer_applications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: text('status').$type<OrganizerApplicationStatus>().notNull().default('pending'),
+    experience: text('experience').$type<'external' | 'platform'>().notNull(),
+    evidence: jsonb('evidence').$type<{ name: string; url: string; role: string }[]>().notNull(),
+    statement: text('statement').notNull(),
+    policyVersion: text('policy_version').notNull(),
+    createdAt: createdAt(),
+    decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'restrict' }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionReason: text('decision_reason'),
+    /** Owner-approved exceptions (O-114). Never identity, MFA or sanctions. */
+    exceptions: jsonb('exceptions').$type<{
+      accountAge: boolean;
+      experience: boolean;
+      reason: string;
+    }>(),
+  },
+  (t) => [
+    check(
+      'ck_org_app_status',
+      sql`${t.status} IN ('pending', 'approved', 'rejected', 'withdrawn')`,
+    ),
+    check('ck_org_app_experience', sql`${t.experience} IN ('external', 'platform')`),
+    check(
+      'ck_org_app_decided',
+      sql`${t.status} NOT IN ('approved', 'rejected') OR (${t.decidedBy} IS NOT NULL AND ${t.decisionReason} IS NOT NULL)`,
+    ),
+    check('ck_org_app_not_self', sql`${t.decidedBy} IS NULL OR ${t.decidedBy} <> ${t.userId}`),
+    uniqueIndex('uq_org_app_pending')
+      .on(t.userId)
+      .where(sql`${t.status} = 'pending'`),
+  ],
+);
+
+export type OrganizerEventAction =
+  | 'policy_accepted'
+  | 'community_joined'
+  | 'verified_approved'
+  | 'application_rejected'
+  | 'suspended'
+  | 'reinstated'
+  | 'verified_revoked'
+  | 'official_appointed'
+  | 'official_removed'
+  | 'appeal_overturned';
+
+/** Append-only history of organizer standing, with who and why. */
+export const organizerEvents = pgTable(
+  'organizer_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    action: text('action').$type<OrganizerEventAction>().notNull(),
+    actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+    reason: text('reason'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('ix_organizer_event_user').on(t.userId, t.createdAt)],
+);
+
+/** One appeal per rejection, suspension, revocation or removal; decided by someone else. */
+export const organizerAppeals = pgTable(
+  'organizer_appeals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => organizerEvents.id, { onDelete: 'cascade' }),
+    originalDecidedBy: uuid('original_decided_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    statement: text('statement').notNull(),
+    status: text('status').$type<'open' | 'upheld' | 'overturned'>().notNull().default('open'),
+    createdAt: createdAt(),
+    decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'restrict' }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionReason: text('decision_reason'),
+  },
+  (t) => [
+    check('ck_org_appeal_status', sql`${t.status} IN ('open', 'upheld', 'overturned')`),
+    check(
+      'ck_org_appeal_decider',
+      sql`${t.decidedBy} IS NULL OR (${t.decidedBy} <> ${t.userId} AND ${t.decidedBy} IS DISTINCT FROM ${t.originalDecidedBy})`,
+    ),
+    uniqueIndex('uq_org_appeal_event').on(t.eventId),
+  ],
+);

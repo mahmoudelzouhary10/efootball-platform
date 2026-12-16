@@ -288,6 +288,16 @@ export default async function DashboardPage() {
           )}
         </Card>
       </div>
+
+      <Card className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="font-semibold">{t('organizeTitle')}</p>
+          <p className="text-sm text-ink-muted">{t('organizeBody')}</p>
+        </div>
+        <Link href="/me/organizer" className={buttonClass('secondary')}>
+          {t('organizeCta')}
+        </Link>
+      </Card>
     </PageContainer>
   );
 }

@@ -9,6 +9,18 @@ import type { MailMessage } from './mailer';
 
 const SIGN_OFF = ['', '— eFootball Platform security'];
 
+const ORGANIZER_DECISION_TEXT: Record<string, string> = {
+  verified_approved: 'you are a Verified Organizer',
+  application_rejected: 'your Verified Organizer application was not accepted',
+  suspended: 'your organizer account is suspended',
+  reinstated: 'your suspension is lifted',
+  verified_revoked: 'your Verified Organizer status was revoked',
+  official_appointed: 'you are an Official Organizer',
+  official_removed: 'your Official Organizer status was removed',
+  appeal_upheld: 'your appeal was reviewed and the decision stays',
+  appeal_overturned: 'your appeal was accepted',
+};
+
 export function verificationEmail(to: string, username: string, link: string): MailMessage {
   return {
     to,
@@ -186,6 +198,24 @@ function noticeText(n: SecurityNotice, appUrl: string): { subject: string; body:
           `It takes effect at ${n.executesAt} (UTC) unless the account holder cancels it.`,
           `Reason given: ${n.reason}`,
           `Review: ${new URL('/admin/mfa-resets', appUrl).toString()}`,
+        ],
+      };
+    case 'organizer_decision':
+      return {
+        subject: `organizer standing: ${ORGANIZER_DECISION_TEXT[n.decision] ?? 'updated'}`,
+        body: [
+          `Your organizer standing changed: ${ORGANIZER_DECISION_TEXT[n.decision] ?? n.decision}.`,
+          `Reason given: ${n.reason}`,
+          'You can appeal a rejection, suspension or removal once within 30 days from your organizer page.',
+        ],
+      };
+    case 'official_organizer_appointed':
+      return {
+        subject: `${n.targetUsername} is now an Official Organizer`,
+        body: [
+          `${n.targetUsername} was appointed Official Organizer. It took effect at once.`,
+          `Reason given: ${n.reason}`,
+          'If you did not do this, remove the appointment and secure your account at once.',
         ],
       };
     case 'game_id_verified':

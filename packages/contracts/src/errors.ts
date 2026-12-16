@@ -76,6 +76,18 @@ export const ErrorCode = {
   /** This competition, roster or ranking needs a verified Game ID. */
   GAME_ID_VERIFICATION_REQUIRED: 'GAME_ID_VERIFICATION_REQUIRED',
   CONFLICT_EXISTS: 'CONFLICT_EXISTS',
+  // Phase 02 — organizers
+  /** Accept the current Organizer Integrity Policy first. */
+  ORGANIZER_POLICY_REQUIRED: 'ORGANIZER_POLICY_REQUIRED',
+  /** One or more Verified Organizer criteria are not met (listed in `errors`). */
+  ORGANIZER_NOT_ELIGIBLE: 'ORGANIZER_NOT_ELIGIBLE',
+  ORGANIZER_APPLICATION_OPEN: 'ORGANIZER_APPLICATION_OPEN',
+  /** The organizer is not in a state that allows this action. */
+  ORGANIZER_STATE: 'ORGANIZER_STATE',
+  /** A rejected applicant can apply again after the waiting period. */
+  ORGANIZER_REAPPLY_WAIT: 'ORGANIZER_REAPPLY_WAIT',
+  /** Not available until competitions exist on the platform (Phase 03). */
+  NOT_AVAILABLE_YET: 'NOT_AVAILABLE_YET',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

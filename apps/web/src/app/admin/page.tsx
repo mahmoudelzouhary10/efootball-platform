@@ -6,6 +6,7 @@ import {
   LifeBuoy,
   Shield,
   ShieldCheck,
+  Trophy,
   UserRound,
   Users,
 } from 'lucide-react';
@@ -98,6 +99,21 @@ export default async function AdminPage() {
         </div>
         <Link href="/admin/game-id" className={buttonClass('secondary')}>
           {t('gameIdReview')}
+        </Link>
+      </Card>
+
+      <Card className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-4">
+          <div className="grid size-12 place-items-center rounded-full bg-surface-3 text-ink-muted">
+            <Trophy className="size-6" aria-hidden />
+          </div>
+          <div>
+            <p className="font-semibold">{t('organizers')}</p>
+            <p className="text-sm text-ink-muted">{t('organizersBody')}</p>
+          </div>
+        </div>
+        <Link href="/admin/organizers" className={buttonClass('secondary')}>
+          {t('organizers')}
         </Link>
       </Card>
 

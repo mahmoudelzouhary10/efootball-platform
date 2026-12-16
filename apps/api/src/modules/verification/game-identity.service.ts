@@ -16,7 +16,7 @@ import {
   VerificationQueueResponse,
   AppealQueueItem,
 } from '@efp/contracts';
-import { and, desc, eq, inArray, isNull, lte, ne, or } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, lte, ne, or } from 'drizzle-orm';
 import { Clock } from '../../common/clock';
 import { AppError } from '../../common/errors/app-error';
 import { RateLimiter } from '../../common/rate-limit/rate-limiter.service';
@@ -777,6 +777,42 @@ export class GameIdentityService implements OnModuleInit {
         'A verified Game ID is required for this',
       );
     }
+  }
+
+  /**
+   * Whether a verified Game ID of this person was revoked since `since` and the revocation was
+   * not overturned on appeal. One of the integrity signals for organizer eligibility (O-114).
+   */
+  async revokedSince(
+    userId: string,
+    since: Date,
+    executor: DbExecutor = this.db,
+  ): Promise<boolean> {
+    const revocations = await executor
+      .select({ id: gameIdentityEvents.id })
+      .from(gameIdentityEvents)
+      .innerJoin(gameIdentities, eq(gameIdentities.id, gameIdentityEvents.identityId))
+      .where(
+        and(
+          eq(gameIdentities.userId, userId),
+          eq(gameIdentityEvents.toStatus, 'verification_revoked'),
+          gt(gameIdentityEvents.createdAt, since),
+        ),
+      );
+    if (!revocations.length) return false;
+    const overturned = await executor
+      .select({ eventId: gameIdAppeals.eventId })
+      .from(gameIdAppeals)
+      .where(
+        and(
+          inArray(
+            gameIdAppeals.eventId,
+            revocations.map((r) => r.id),
+          ),
+          eq(gameIdAppeals.status, 'overturned'),
+        ),
+      );
+    return overturned.length < revocations.length;
   }
 
   // ── internals ──────────────────────────────────────────────────────────────

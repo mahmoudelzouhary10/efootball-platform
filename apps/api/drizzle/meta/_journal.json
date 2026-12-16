@@ -78,6 +78,13 @@
       "when": 1797434623615,
       "tag": "0010_game_id_verification",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797435513059,
+      "tag": "0011_organizers",
+      "breakpoints": true
     }
   ]
 }

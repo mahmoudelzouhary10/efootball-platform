@@ -92,6 +92,9 @@ export type SecurityNotice =
     }
   /** To the owner: a staff account asked for a reset (only the owner can decide it). */
   | { type: 'mfa_reset_staff_request'; targetUsername: string }
+  | { type: 'organizer_decision'; decision: string; reason: string }
+  /** To the owner: every Official appointment (it takes effect at once). */
+  | { type: 'official_organizer_appointed'; targetUsername: string; reason: string }
   | { type: 'game_id_verified'; gameId: string }
   | { type: 'game_id_rejected'; reason: string }
   | { type: 'game_id_revoked'; reason: string }
