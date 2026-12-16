@@ -175,6 +175,31 @@ export const userRoles = pgTable(
   ],
 );
 
+/**
+ * Break-glass recovery for the owner (O-107: the owner is never locked out). Only the SHA-256
+ * of the token is stored. Used only by the server CLI `owner:recover`; no HTTP route reads it.
+ * At most one live token: issuing a new one revokes the old.
+ */
+export const ownerRecoveryTokens = pgTable(
+  'owner_recovery_tokens',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    tokenHash: text('token_hash').notNull(),
+    createdAt: createdAt(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('uq_owner_recovery_token_hash').on(t.tokenHash),
+    uniqueIndex('uq_owner_recovery_live')
+      .on(t.userId)
+      .where(sql`${t.usedAt} IS NULL AND ${t.revokedAt} IS NULL`),
+  ],
+);
+
 // ── platform ────────────────────────────────────────────────────────────────
 
 /**

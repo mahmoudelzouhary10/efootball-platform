@@ -11,6 +11,7 @@ import { DbModule } from './db/db.module';
 import { AccessModule } from './modules/access/access.module';
 import { PermissionsGuard } from './modules/access/permissions.guard';
 import { AuditModule } from './modules/audit/audit.module';
+import { GovernanceModule } from './modules/governance/governance.module';
 import { HealthController } from './modules/health/health.controller';
 import { AuthGuard } from './modules/identity/auth.guard';
 import { IdentityModule } from './modules/identity/identity.module';
@@ -41,6 +42,7 @@ class CoreModule {}
     AuditModule,
     IdentityModule,
     AccessModule,
+    GovernanceModule,
     MediaModule,
     PlayersModule,
     ClansModule,

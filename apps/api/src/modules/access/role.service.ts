@@ -136,31 +136,32 @@ export class RoleService {
    * Creates the first and only owner. Server CLI only: there is no HTTP route to this.
    * The account must exist and have a verified email.
    */
-  async bootstrapOwner(username: string): Promise<{ userId: string }> {
+  async bootstrapOwner(username: string, outer?: Tx): Promise<{ userId: string }> {
+    const run = async (tx: Tx) => {
+      const user = await this.userByName(username, tx);
+      if (!user.emailVerifiedAt) {
+        throw new Error(`${username} must verify their email before becoming owner`);
+      }
+      const [existing] = await tx
+        .select({ userId: userRoles.userId })
+        .from(userRoles)
+        .where(eq(userRoles.role, 'owner'));
+      if (existing) throw new Error('An owner already exists. There can be only one.');
+      await tx.insert(userRoles).values({ userId: user.id, role: 'owner', grantedBy: null });
+      await this.audit.record(
+        {
+          actorUserId: null,
+          action: 'role.owner_bootstrap',
+          targetType: 'user',
+          targetId: user.id,
+          metadata: { source: 'cli' },
+        },
+        tx,
+      );
+      return { userId: user.id };
+    };
     try {
-      return await this.db.transaction(async (tx) => {
-        const user = await this.userByName(username, tx);
-        if (!user.emailVerifiedAt) {
-          throw new Error(`${username} must verify their email before becoming owner`);
-        }
-        const [existing] = await tx
-          .select({ userId: userRoles.userId })
-          .from(userRoles)
-          .where(eq(userRoles.role, 'owner'));
-        if (existing) throw new Error('An owner already exists. There can be only one.');
-        await tx.insert(userRoles).values({ userId: user.id, role: 'owner', grantedBy: null });
-        await this.audit.record(
-          {
-            actorUserId: null,
-            action: 'role.owner_bootstrap',
-            targetType: 'user',
-            targetId: user.id,
-            metadata: { source: 'cli' },
-          },
-          tx,
-        );
-        return { userId: user.id };
-      });
+      return await (outer ? run(outer) : this.db.transaction(run));
     } catch (err) {
       if (uniqueViolationConstraint(err) === 'uq_user_roles_single_owner') {
         throw new Error('An owner already exists. There can be only one.');

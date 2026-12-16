@@ -307,15 +307,13 @@ export class MfaService implements OnModuleInit {
   private async replaceRecoveryCodes(userId: string, tx: Tx): Promise<string[]> {
     const codes = generateRecoveryCodes(RECOVERY_CODE_COUNT);
     await tx.delete(mfaRecoveryCodes).where(eq(mfaRecoveryCodes.userId, userId));
-    await tx
-      .insert(mfaRecoveryCodes)
-      .values(
-        codes.map((c) => ({
-          userId,
-          codeHash: this.crypto.hashRecoveryCode(c, userId),
-          createdAt: this.clock.now(),
-        })),
-      );
+    await tx.insert(mfaRecoveryCodes).values(
+      codes.map((c) => ({
+        userId,
+        codeHash: this.crypto.hashRecoveryCode(c, userId),
+        createdAt: this.clock.now(),
+      })),
+    );
     return codes;
   }
 

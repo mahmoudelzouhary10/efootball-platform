@@ -16,7 +16,8 @@
     "db:migrate:dev": "tsx src/db/migrate.ts",
     "role:grant": "node dist/cli/grant-role.js",
     "audit:verify": "node dist/cli/audit-verify.js",
-    "owner:bootstrap": "node dist/cli/owner-bootstrap.js"
+    "owner:bootstrap": "node dist/cli/owner-bootstrap.js",
+    "owner:recover": "node dist/cli/owner-recover.js"
   },
   "dependencies": {
     "@efp/contracts": "workspace:*",

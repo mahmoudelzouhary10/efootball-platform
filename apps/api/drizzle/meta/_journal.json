@@ -43,6 +43,13 @@
       "when": 1797395628263,
       "tag": "0005_mfa",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797396023095,
+      "tag": "0006_owner_recovery",
+      "breakpoints": true
     }
   ]
 }

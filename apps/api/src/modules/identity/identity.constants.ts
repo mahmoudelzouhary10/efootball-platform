@@ -35,4 +35,6 @@ export const RateLimits = {
   mfaChallengeAttempts: { name: 'mfa-challenge', limit: 5, windowSeconds: 10 * 60 },
   loginMfaByIp: { name: 'login-mfa:ip', limit: 30, windowSeconds: 15 * 60 },
   mfaEnrollByUser: { name: 'mfa-enroll:user', limit: 10, windowSeconds: 60 * 60 },
+  /** Failed break-glass attempts, per target account. */
+  ownerRecoveryFailures: { name: 'owner-recovery:fail', limit: 5, windowSeconds: 60 * 60 },
 } satisfies Record<string, RateLimitRule>;
