@@ -18,6 +18,7 @@ import { AuthGuard } from './modules/identity/auth.guard';
 import { IdentityModule } from './modules/identity/identity.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { MailModule } from './modules/mail/mail.module';
+import { VerificationModule } from './modules/verification/verification.module';
 import { ClansModule } from './modules/clans/clans.module';
 import { MediaModule } from './modules/media/media.module';
 import { PlayersModule } from './modules/players/players.module';
@@ -48,6 +49,7 @@ class CoreModule {}
     MediaModule,
     PlayersModule,
     ClansModule,
+    VerificationModule,
   ],
   controllers: [HealthController],
   providers: [

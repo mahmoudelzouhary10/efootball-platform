@@ -8,10 +8,8 @@ export async function generateMetadata() {
 }
 
 export default async function VerifyEmailPage({
-  params,
   searchParams,
 }: {
-  params: Promise<{ locale: string }>;
   searchParams: Promise<{ token?: string }>;
 }) {
   const { token } = await searchParams;

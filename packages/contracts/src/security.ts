@@ -136,3 +136,55 @@ export interface SystemHealthResponse {
   } | null;
   queues: { queue: string; retrying: number; failed: number; deadLetter: number }[];
 }
+
+// ── Two-step verification reset (P02-01, O-120) ───────────────────────────────
+
+export const MFA_RESET_STATEMENT_MIN = 20;
+export const MFA_RESET_STATEMENT_MAX = 1000;
+
+/**
+ * Asked from the code step of a sign-in: the challenge proves the password was just entered.
+ * Never asks for codes, other passwords or game account details.
+ */
+export const mfaResetRequestSchema = z.strictObject({
+  challengeToken: z.string().min(1).max(200),
+  statement: z.string().trim().min(MFA_RESET_STATEMENT_MIN).max(MFA_RESET_STATEMENT_MAX),
+});
+export type MfaResetRequestInput = z.infer<typeof mfaResetRequestSchema>;
+
+export const mfaResetTokenSchema = z.strictObject({ token: z.string().min(1).max(200) });
+export const mfaResetDecisionSchema = z.strictObject({ reason: reasonSchema });
+
+export const MFA_RESET_STATUSES = [
+  'awaiting_email',
+  'pending_review',
+  'approved',
+  'completed',
+  'rejected',
+  'cancelled',
+  'expired',
+] as const;
+export type MfaResetStatus = (typeof MFA_RESET_STATUSES)[number];
+
+export interface MfaResetItem {
+  id: string;
+  username: string;
+  /** Staff accounts: only the owner may decide, and the roles are removed by the reset. */
+  isStaff: boolean;
+  roles: PlatformRoleName[];
+  status: MfaResetStatus;
+  statement: string;
+  createdAt: string;
+  emailConfirmedAt: string | null;
+  decidedBy: string | null;
+  decisionReason: string | null;
+  executesAt: string | null;
+}
+
+export interface MfaResetListResponse {
+  items: MfaResetItem[];
+}
+
+export interface MyMfaResetResponse {
+  request: Pick<MfaResetItem, 'id' | 'status' | 'createdAt' | 'executesAt'> | null;
+}

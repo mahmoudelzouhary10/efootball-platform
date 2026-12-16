@@ -1,6 +1,7 @@
 import {
   ROLE_LABELS,
   type MfaStatusResponse,
+  type MyMfaResetResponse,
   type PlatformRoleName,
   type SessionsResponse,
 } from '@efp/contracts';
@@ -9,6 +10,7 @@ import { Card } from '@/components/ui';
 import { redirect } from 'next/navigation';
 import { getCurrentUser, serverGetOr404 } from '@/lib/session';
 import { SessionList } from './session-list';
+import { OpenResetBanner } from './open-reset-banner';
 import { TwoStepSection } from './two-step';
 import { ChangePasswordForm, ResendVerification, SessionActions } from './account-actions';
 
@@ -21,13 +23,14 @@ export default async function AccountPage() {
   const user = await getCurrentUser();
   if (!user) return redirect('/login');
 
-  const [t, tSecurity, tSessions, format, mfa, sessions] = await Promise.all([
+  const [t, tSecurity, tSessions, format, mfa, sessions, reset] = await Promise.all([
     getTranslations('account'),
     getTranslations('security'),
     getTranslations('sessionsList'),
     getFormatter(),
     serverGetOr404<MfaStatusResponse>('/auth/mfa'),
     serverGetOr404<SessionsResponse>('/auth/sessions'),
+    serverGetOr404<MyMfaResetResponse>('/me/mfa-reset'),
   ]);
 
   return (
@@ -35,6 +38,8 @@ export default async function AccountPage() {
       <h1 className="text-3xl font-bold">{t('title')}</h1>
 
       {!user.emailVerified && <ResendVerification />}
+
+      {reset.request && <OpenResetBanner request={reset.request} />}
 
       <Card>
         <dl className="grid gap-4 sm:grid-cols-2">

@@ -11,6 +11,7 @@ import { Clock } from '../../common/clock';
 import { AppError } from '../../common/errors/app-error';
 import { DB, Database, DbExecutor, uniqueViolationConstraint } from '../../db/db.module';
 import { clanMemberships, clans, playerProfiles, users } from '../../db/schema';
+import { GameIdentityService } from '../verification/game-identity.service';
 import { AuditService } from '../audit/audit.service';
 import type { AuthContext } from '../identity/session.service';
 import { mediaUrl, MediaService } from '../media/media.service';
@@ -24,6 +25,7 @@ export class PlayersService {
     private readonly clock: Clock,
     private readonly media: MediaService,
     private readonly audit: AuditService,
+    private readonly identities: GameIdentityService,
   ) {}
 
   async findByUserId(
@@ -84,6 +86,7 @@ export class PlayersService {
             bio: input.bio ?? null,
           })
           .returning({ id: playerProfiles.id });
+        await this.identities.onProfileCreated(row!.id, auth.userId, input.gameId, tx);
         await this.audit.record(
           {
             actorUserId: auth.userId,
@@ -123,15 +126,13 @@ export class PlayersService {
         const gameIdChanged =
           input.gameId !== undefined && normalizeGameId(input.gameId) !== current.gameIdNormalized;
         if (input.gameId !== undefined) patch.gameId = input.gameId;
-        if (gameIdChanged) {
-          patch.gameIdNormalized = normalizeGameId(input.gameId!);
-          // A new ID has not been verified, whatever the old one's status was.
-          patch.gameIdVerifiedAt = null;
-          patch.gameIdVerifiedBy = null;
-        }
+        if (gameIdChanged) patch.gameIdNormalized = normalizeGameId(input.gameId!);
 
         await tx.update(playerProfiles).set(patch).where(eq(playerProfiles.id, current.id));
         if (gameIdChanged) {
+          // Closes the old identity with its history and opens a new one (P02-04). A new ID
+          // is never verified, whatever the old one's status was.
+          await this.identities.onGameIdChanged(current.id, auth.userId, input.gameId!, tx);
           await this.audit.record(
             {
               actorUserId: auth.userId,

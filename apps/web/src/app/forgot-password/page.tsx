@@ -7,11 +7,7 @@ export async function generateMetadata() {
   return { title: t('title') };
 }
 
-export default async function ForgotPasswordPage({
-  params,
-}: {
-  params: Promise<{ locale: string }>;
-}) {
+export default async function ForgotPasswordPage() {
   const t = await getTranslations('forgot');
   return (
     <AuthShell title={t('title')}>

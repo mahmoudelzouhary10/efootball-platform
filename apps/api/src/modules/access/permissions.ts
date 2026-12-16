@@ -18,6 +18,12 @@ export const Permission = {
   CLAN_APPLICATION_REVIEW: 'clan_application.review',
   ORGANIZER_APPLICATION_REVIEW: 'organizer_application.review',
   DISPUTE_ESCALATION_RESOLVE: 'dispute_escalation.resolve',
+  /** Review two-step reset requests of players. Staff requests: owner only (checked in the service). */
+  MFA_RESET_REVIEW: 'mfa_reset.review',
+  /** Review Game ID verifications, appeals and ownership conflicts (P02-04). */
+  GAME_ID_REVIEW: 'game_id.review',
+  /** Revoke a verified Game ID or require it to be verified again. */
+  GAME_ID_REVOKE: 'game_id.revoke',
 } as const;
 
 export type Permission = (typeof Permission)[keyof typeof Permission];
@@ -34,6 +40,7 @@ export const ROLE_PERMISSIONS: Record<PlatformRole, readonly Permission[]> = {
     Permission.CLAN_APPLICATION_REVIEW,
     Permission.ORGANIZER_APPLICATION_REVIEW,
     Permission.DISPUTE_ESCALATION_RESOLVE,
+    Permission.GAME_ID_REVIEW,
   ],
 };
 

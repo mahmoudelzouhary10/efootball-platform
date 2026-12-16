@@ -34,7 +34,13 @@ export const RateLimits = {
   /** Code attempts on one sign-in challenge. After this, sign in with the password again. */
   mfaChallengeAttempts: { name: 'mfa-challenge', limit: 5, windowSeconds: 10 * 60 },
   loginMfaByIp: { name: 'login-mfa:ip', limit: 30, windowSeconds: 15 * 60 },
+  /** Two-step reset requests (O-120): few per account and per address, all reviewed by a human. */
+  mfaResetByUser: { name: 'mfa-reset:user', limit: 3, windowSeconds: 24 * 60 * 60 },
+  mfaResetByIp: { name: 'mfa-reset:ip', limit: 10, windowSeconds: 60 * 60 },
   mfaEnrollByUser: { name: 'mfa-enroll:user', limit: 10, windowSeconds: 60 * 60 },
   /** Failed break-glass attempts, per target account. */
   ownerRecoveryFailures: { name: 'owner-recovery:fail', limit: 5, windowSeconds: 60 * 60 },
 } satisfies Record<string, RateLimitRule>;
+
+/** The email link that confirms a two-step reset request. */
+export const MFA_RESET_CONFIRM_TTL_MS = 24 * 60 * 60 * 1000;

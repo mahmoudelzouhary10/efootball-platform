@@ -42,6 +42,44 @@ export class AuthTokenService {
     return token;
   }
 
+  /** Invalidates every unused token of a purpose for a user (e.g. open sign-in challenges). */
+  async invalidateAll(
+    userId: string,
+    purpose: AuthTokenPurpose,
+    executor: DbExecutor = this.db,
+  ): Promise<void> {
+    await executor
+      .update(authTokens)
+      .set({ consumedAt: this.clock.now() })
+      .where(
+        and(
+          eq(authTokens.userId, userId),
+          eq(authTokens.purpose, purpose),
+          isNull(authTokens.consumedAt),
+        ),
+      );
+  }
+
+  /** The user a valid, unused token belongs to, without consuming it. */
+  async peek(
+    token: string,
+    purpose: AuthTokenPurpose,
+    executor: DbExecutor = this.db,
+  ): Promise<string | null> {
+    const [row] = await executor
+      .select({ userId: authTokens.userId })
+      .from(authTokens)
+      .where(
+        and(
+          eq(authTokens.tokenHash, hashToken(token)),
+          eq(authTokens.purpose, purpose),
+          isNull(authTokens.consumedAt),
+          gt(authTokens.expiresAt, this.clock.now()),
+        ),
+      );
+    return row?.userId ?? null;
+  }
+
   /**
    * Atomically marks a valid token as consumed and returns its user id.
    * A single conditional UPDATE means two concurrent redemptions can't both succeed.

@@ -12,10 +12,8 @@ export async function generateMetadata() {
 }
 
 export default async function ClansPage({
-  params,
   searchParams,
 }: {
-  params: Promise<{ locale: string }>;
   searchParams: Promise<{ q?: string }>;
 }) {
   const { q } = await searchParams;

@@ -24,6 +24,13 @@ import { SessionService } from './session.service';
     MfaService,
     SignInNotifier,
   ],
-  exports: [SessionService, SessionCookie, AuthGuard, PasswordService, MfaService],
+  exports: [
+    SessionService,
+    SessionCookie,
+    AuthGuard,
+    PasswordService,
+    MfaService,
+    AuthTokenService,
+  ],
 })
 export class IdentityModule {}

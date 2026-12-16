@@ -26,10 +26,8 @@ export async function generateMetadata() {
 }
 
 export default async function ApplicationsQueuePage({
-  params,
   searchParams,
 }: {
-  params: Promise<{ locale: string }>;
   searchParams: Promise<{ status?: string; cursor?: string }>;
 }) {
   const sp = await searchParams;

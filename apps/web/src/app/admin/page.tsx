@@ -1,5 +1,14 @@
 import type { AdminOverviewResponse, SystemHealthResponse } from '@efp/contracts';
-import { Activity, ClipboardCheck, KeyRound, Shield, UserRound, Users } from 'lucide-react';
+import {
+  Activity,
+  ClipboardCheck,
+  KeyRound,
+  LifeBuoy,
+  Shield,
+  ShieldCheck,
+  UserRound,
+  Users,
+} from 'lucide-react';
 import { getTranslations } from '@/lib/copy';
 import { notFound } from 'next/navigation';
 import { isMfaCode, MfaGate } from '@/components/admin/mfa-gate';
@@ -73,6 +82,38 @@ export default async function AdminPage() {
           </div>
           <Link href="/admin/staff" className={buttonClass('secondary')}>
             {tStaff('nav')}
+          </Link>
+        </Card>
+      )}
+
+      <Card className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-4">
+          <div className="grid size-12 place-items-center rounded-full bg-surface-3 text-ink-muted">
+            <ShieldCheck className="size-6" aria-hidden />
+          </div>
+          <div>
+            <p className="font-semibold">{t('gameIdReview')}</p>
+            <p className="text-sm text-ink-muted">{t('gameIdReviewBody')}</p>
+          </div>
+        </div>
+        <Link href="/admin/game-id" className={buttonClass('secondary')}>
+          {t('gameIdReview')}
+        </Link>
+      </Card>
+
+      {canManageStaff && (
+        <Card className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-4">
+            <div className="grid size-12 place-items-center rounded-full bg-surface-3 text-ink-muted">
+              <LifeBuoy className="size-6" aria-hidden />
+            </div>
+            <div>
+              <p className="font-semibold">{t('mfaResets')}</p>
+              <p className="text-sm text-ink-muted">{t('mfaResetsBody')}</p>
+            </div>
+          </div>
+          <Link href="/admin/mfa-resets" className={buttonClass('secondary')}>
+            {t('mfaResets')}
           </Link>
         </Card>
       )}

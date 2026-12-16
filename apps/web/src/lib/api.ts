@@ -43,7 +43,7 @@ export const apiPatch = <T = void>(path: string, body: unknown) => request<T>('P
 
 /** Uploads an image; the server validates, crops and re-encodes it. */
 export async function apiUploadImage(
-  kind: 'avatar' | 'clan_logo',
+  kind: 'avatar' | 'clan_logo' | 'verification_evidence',
   file: File,
 ): Promise<MediaResponse> {
   const form = new FormData();

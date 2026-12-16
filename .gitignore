@@ -12,6 +12,7 @@ coverage/
 next-env.d.ts
 .e2e-mail.jsonl
 .e2e-owner.json
+.e2e-totp-steps.json
 test-results/
 playwright-report/
 var/

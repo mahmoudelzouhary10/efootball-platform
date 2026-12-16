@@ -65,6 +65,14 @@ export default async function DashboardPage() {
                   <dd className="mt-1 flex flex-col items-start gap-1.5">
                     <span className="kit-tag text-ink">{profile.gameId}</span>
                     <GameIdStatus verified={profile.gameIdVerified} />
+                    {!profile.gameIdVerified && (
+                      <Link
+                        href="/me/game-id"
+                        className="text-xs text-accent underline underline-offset-4"
+                      >
+                        {t('verifyGameId')}
+                      </Link>
+                    )}
                   </dd>
                 </div>
                 <div>
