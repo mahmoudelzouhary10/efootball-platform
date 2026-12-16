@@ -125,6 +125,29 @@ export class JobsService implements OnModuleInit, OnApplicationBootstrap, OnAppl
     throw new Error('Job queues did not drain (a handler keeps enqueuing work)');
   }
 
+  /**
+   * Per queue: jobs waiting to retry, jobs that failed for good, and jobs in the dead-letter
+   * queue. For the staff health view. Reads pg-boss's own tables.
+   */
+  async health(): Promise<
+    { queue: string; retrying: number; failed: number; deadLetter: number }[]
+  > {
+    const names = (Object.values(Jobs) as AnyJobDefinition[]).map((d) => d.name);
+    const res = await this.boss.getDb().executeSql(
+      `SELECT name, state, count(*)::int AS n FROM ${this.cfg.JOBS_SCHEMA}.job
+       WHERE state IN ('retry', 'failed', 'created') GROUP BY name, state`,
+    );
+    const rows = res.rows as { name: string; state: string; n: number }[];
+    const count = (name: string, state: string) =>
+      rows.find((r) => r.name === name && r.state === state)?.n ?? 0;
+    return names.map((name) => ({
+      queue: name,
+      retrying: count(name, 'retry'),
+      failed: count(name, 'failed'),
+      deadLetter: count(`${name}.dead`, 'created'),
+    }));
+  }
+
   /** Test support: removes every job from every queue. */
   async deleteAllJobs(): Promise<void> {
     await this.boss.deleteAllJobs();

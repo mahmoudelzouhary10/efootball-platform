@@ -3,11 +3,25 @@ import { loadConfig } from './env';
 
 const PROD_KEY = Buffer.alloc(32, 7).toString('base64');
 
+/** A public deployment's URLs (used with NODE_ENV=production). */
 const base = {
   DATABASE_URL: 'postgres://u:p@localhost:5432/db',
   REDIS_URL: 'redis://localhost:6379/0',
   WEB_ORIGIN: 'https://play.example.com/',
   APP_PUBLIC_URL: 'https://play.example.com',
+  NODE_ENV: 'production',
+  MFA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+  COOKIE_SECURE: 'true',
+  MAIL_TRANSPORT: 'smtp',
+  SMTP_URL: 'smtp://mail.example.com:587',
+};
+
+/** A developer machine. */
+const local = {
+  DATABASE_URL: 'postgres://u:p@localhost:5432/db',
+  REDIS_URL: 'redis://localhost:6379/0',
+  WEB_ORIGIN: 'http://localhost:3000',
+  APP_PUBLIC_URL: 'http://localhost:3000',
 };
 
 describe('loadConfig', () => {
@@ -47,16 +61,43 @@ describe('loadConfig', () => {
       COOKIE_SECURE: 'true',
       MAIL_TRANSPORT: 'smtp',
       SMTP_URL: 'smtp://mail.example.com:587',
+      MFA_ENCRYPTION_KEY: undefined,
     };
     expect(() => loadConfig(prod)).toThrow(/MFA_ENCRYPTION_KEY/);
+    // The public development key is refused too.
+    expect(() =>
+      loadConfig({
+        ...prod,
+        MFA_ENCRYPTION_KEY: Buffer.from('efp-development-only-mfa-key-32b').toString('base64'),
+      }),
+    ).toThrow(/must be set in production/);
     expect(() => loadConfig({ ...prod, MFA_ENCRYPTION_KEY: 'too-short' })).toThrow(
       /32 random bytes/,
     );
   });
 
   it('uses a marked fallback key in development only', () => {
-    const cfg = loadConfig({ ...base });
+    const cfg = loadConfig({ ...local });
     expect(cfg.mfaKeyIsDevFallback).toBe(true);
-    expect(loadConfig({ ...base, MFA_ENCRYPTION_KEY: PROD_KEY }).mfaKeyIsDevFallback).toBe(false);
+    expect(loadConfig({ ...local, MFA_ENCRYPTION_KEY: PROD_KEY }).mfaKeyIsDevFallback).toBe(false);
   });
+
+  it.each(['development', 'test', undefined])(
+    'refuses NODE_ENV=%s on a public address (a deployment that forgot NODE_ENV)',
+    (env) => {
+      expect(() =>
+        loadConfig({ ...local, NODE_ENV: env, APP_PUBLIC_URL: 'https://play.example.com' }),
+      ).toThrow(/only allowed on this machine/);
+      expect(() =>
+        loadConfig({ ...local, NODE_ENV: env, WEB_ORIGIN: 'https://10.0.0.5' }),
+      ).toThrow();
+    },
+  );
+
+  it.each(['http://localhost:3000', 'http://127.0.0.1:3000', 'http://web:3000', 'http://app.test'])(
+    'allows development on a local address (%s)',
+    (url) => {
+      expect(() => loadConfig({ ...local, APP_PUBLIC_URL: url, WEB_ORIGIN: url })).not.toThrow();
+    },
+  );
 });

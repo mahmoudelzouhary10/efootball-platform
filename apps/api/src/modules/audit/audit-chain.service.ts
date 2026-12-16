@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import { Clock } from '../../common/clock';
 import { APP_CONFIG, AppConfig } from '../../config/env';
 import { DB, Database } from '../../db/db.module';
-import { auditChainHead, userRoles } from '../../db/schema';
+import { auditAnchors, auditChainHead, userRoles } from '../../db/schema';
 import { Jobs } from '../jobs/job-definitions';
 import { JobsService } from '../jobs/jobs.service';
 
@@ -50,8 +50,20 @@ export class AuditChainService implements OnModuleInit {
   ) {}
 
   async onModuleInit(): Promise<void> {
-    this.jobs.register(Jobs.auditAnchor, () => this.sendAnchor());
+    this.jobs.register(Jobs.auditAnchor, async () => {
+      await this.ensureTodayAnchor();
+    });
     await this.warnIfPrivilegedConnection();
+    await this.warnIfAnchorStale();
+  }
+
+  /** Visible in the logs at every start: no anchor for more than a day means something is wrong. */
+  private async warnIfAnchorStale(): Promise<void> {
+    if (this.cfg.NODE_ENV !== 'production') return;
+    const latest = await this.latestAnchor().catch(() => null);
+    if (latest && latest.ageHours > 26) {
+      this.logger.warn(`The newest audit anchor is ${latest.ageHours} hours old (${latest.day}).`);
+    }
   }
 
   async head(): Promise<{ seq: number; hash: string }> {
@@ -103,28 +115,84 @@ export class AuditChainService implements OnModuleInit {
     return res.rows[0]?.hash === hash;
   }
 
-  /** The daily anchor: the chain head, emailed to the owner, outside the database. */
-  async sendAnchor(): Promise<void> {
-    const [owner] = await this.db
-      .select({ userId: userRoles.userId })
-      .from(userRoles)
-      // The owner role arrives with migration 0004; until then no row matches.
-      .where(sql`${userRoles.role} = 'owner'`);
-    if (!owner) {
-      this.logger.warn('No owner yet: audit anchor not sent');
-      return;
-    }
-    const head = await this.head();
-    await this.jobs.enqueue(Jobs.email, {
-      kind: 'security_notice',
-      userId: owner.userId,
-      notice: {
-        type: 'audit_anchor',
-        date: this.clock.now().toISOString().slice(0, 10),
-        seq: head.seq,
-        hash: head.hash,
-      },
+  /**
+   * Makes today's anchor (UTC) if it does not exist yet: records it and emails the owner the
+   * chain head, in one transaction. Idempotent per day, so the hourly run and any retry make
+   * exactly one anchor a day. Returns the anchor's day, or null when there is no owner yet.
+   */
+  async ensureTodayAnchor(): Promise<string | null> {
+    const day = this.clock.now().toISOString().slice(0, 10);
+    return this.db.transaction(async (tx) => {
+      const [owner] = await tx
+        .select({ userId: userRoles.userId })
+        .from(userRoles)
+        .where(eq(userRoles.role, 'owner'));
+      if (!owner) {
+        this.logger.warn('No owner yet: audit anchor not sent');
+        return null;
+      }
+      // Lock the head so the anchor matches a single, stable position.
+      const [head] = await tx
+        .select()
+        .from(auditChainHead)
+        .where(eq(auditChainHead.id, 1))
+        .for('update');
+      if (!head) throw new Error('audit chain head is missing');
+      const [created] = await tx
+        .insert(auditAnchors)
+        .values({
+          day,
+          seq: head.seq,
+          hash: head.hash,
+          ownerUserId: owner.userId,
+          createdAt: this.clock.now(),
+        })
+        .onConflictDoNothing()
+        .returning({ day: auditAnchors.day });
+      if (!created) return day; // already made today
+      const jobId = await this.jobs.enqueue(
+        Jobs.email,
+        {
+          kind: 'security_notice',
+          userId: owner.userId,
+          notice: { type: 'audit_anchor', date: day, seq: head.seq, hash: head.hash },
+        },
+        { tx },
+      );
+      await tx.update(auditAnchors).set({ emailJobId: jobId }).where(eq(auditAnchors.day, day));
+      return day;
     });
+  }
+
+  /** The newest anchor and whether its email was delivered, for the staff health view. */
+  async latestAnchor(): Promise<{
+    day: string;
+    seq: number;
+    emailState: 'sent' | 'pending' | 'failed' | 'unknown';
+    ageHours: number;
+  } | null> {
+    const [row] = await this.db
+      .select()
+      .from(auditAnchors)
+      .orderBy(desc(auditAnchors.day))
+      .limit(1);
+    if (!row) return null;
+    let emailState: 'sent' | 'pending' | 'failed' | 'unknown' = 'unknown';
+    if (row.emailJobId) {
+      // Completed jobs are purged by pg-boss after a while; the delivery record is permanent.
+      const res = await this.db.execute<{ state: string }>(
+        sql`SELECT state FROM pgboss.job WHERE id = ${row.emailJobId}::uuid`,
+      );
+      const job = res.rows[0];
+      const delivered = await this.db.execute<{ n: number }>(
+        sql`SELECT count(*)::int AS n FROM email_deliveries WHERE job_id = ${row.emailJobId}`,
+      );
+      if ((delivered.rows[0]?.n ?? 0) > 0) emailState = 'sent';
+      else if (job?.state === 'failed') emailState = 'failed';
+      else if (job) emailState = 'pending';
+    }
+    const ageHours = (this.clock.now().getTime() - row.createdAt.getTime()) / 3_600_000;
+    return { day: row.day, seq: row.seq, emailState, ageHours: Math.round(ageHours * 10) / 10 };
   }
 
   /**

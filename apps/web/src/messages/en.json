@@ -486,5 +486,23 @@
     "mfaPromptSession": "This session was opened without a code. Log in again with your code to use staff tools.",
     "mfaPromptAction": "Go to account security",
     "loginAgain": "Log in again"
+  },
+  "health": {
+    "title": "System health",
+    "allGood": "Everything is working.",
+    "anchor": "Audit log anchor",
+    "anchorNone": "No anchor yet. It is made every day once an owner exists.",
+    "anchorLine": "{day}, {count} entries",
+    "sent": "emailed",
+    "pending": "email waiting",
+    "failed": "email failed",
+    "unknown": "email state unknown",
+    "problems": {
+      "no_audit_anchor": "No audit anchor has been made yet.",
+      "audit_anchor_stale": "The newest audit anchor is more than a day old.",
+      "audit_anchor_email_failed": "The newest audit anchor email failed. Check the mail provider.",
+      "failed_jobs": "Some background jobs failed. Check the server logs."
+    },
+    "failedJobs": "{queue}: {failed} failed, {dead} in dead letter"
   }
 }

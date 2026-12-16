@@ -1,5 +1,5 @@
-import type { AdminOverviewResponse } from '@efp/contracts';
-import { ClipboardCheck, KeyRound, Shield, UserRound, Users } from 'lucide-react';
+import type { AdminOverviewResponse, SystemHealthResponse } from '@efp/contracts';
+import { Activity, ClipboardCheck, KeyRound, Shield, UserRound, Users } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { isMfaCode, MfaGate } from '@/components/admin/mfa-gate';
@@ -22,6 +22,9 @@ export default async function AdminPage({ params }: { params: Promise<{ locale: 
   if (!res.ok && isMfaCode(res.code)) return <MfaGate code={res.code} />;
   if (!res.ok) notFound();
   const canManageStaff = !!user?.roles.some((r) => r === 'owner' || r === 'admin');
+  const health = canManageStaff
+    ? await serverGet<SystemHealthResponse>('/admin/system-health')
+    : null;
   const o = res.data;
   const [t, tStaff] = await Promise.all([getTranslations('admin'), getTranslations('staff')]);
 
@@ -76,6 +79,8 @@ export default async function AdminPage({ params }: { params: Promise<{ locale: 
         </Card>
       )}
 
+      {health?.ok && <HealthCard health={health.data} />}
+
       <h2 className="mb-3 mt-10 text-lg font-semibold">{t('overviewTitle')}</h2>
       <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-[var(--radius-card)] border border-line bg-line sm:grid-cols-3">
         {stats.map((s) => (
@@ -89,5 +94,48 @@ export default async function AdminPage({ params }: { params: Promise<{ locale: 
         ))}
       </dl>
     </PageContainer>
+  );
+}
+
+async function HealthCard({ health }: { health: SystemHealthResponse }) {
+  const t = await getTranslations('health');
+  const a = health.auditAnchor;
+  return (
+    <Card className="mt-4">
+      <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
+        <Activity className="size-5 text-ink-faint" aria-hidden />
+        {t('title')}
+      </h2>
+      {health.ok ? (
+        <p className="text-sm text-success">{t('allGood')}</p>
+      ) : (
+        <ul className="flex flex-col gap-1 text-sm text-warning">
+          {health.problems.map((p) => (
+            <li key={p}>
+              {t.has(`problems.${p}`) ? t(`problems.${p}` as 'problems.failed_jobs') : p}
+            </li>
+          ))}
+        </ul>
+      )}
+      <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+        <div>
+          <dt className="text-ink-muted">{t('anchor')}</dt>
+          <dd className="mt-1">
+            {a
+              ? `${t('anchorLine', { day: a.day, count: a.seq })} · ${t(a.emailState)}`
+              : t('anchorNone')}
+          </dd>
+        </div>
+        {health.queues
+          .filter((q) => q.failed > 0 || q.deadLetter > 0)
+          .map((q) => (
+            <div key={q.queue}>
+              <dd className="text-warning">
+                {t('failedJobs', { queue: q.queue, failed: q.failed, dead: q.deadLetter })}
+              </dd>
+            </div>
+          ))}
+      </dl>
+    </Card>
   );
 }

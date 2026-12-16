@@ -57,6 +57,13 @@
       "when": 1797396719495,
       "tag": "0007_pending_role_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797412566924,
+      "tag": "0008_audit_anchors",
+      "breakpoints": true
     }
   ]
 }

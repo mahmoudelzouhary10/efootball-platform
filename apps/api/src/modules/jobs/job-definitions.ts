@@ -109,7 +109,11 @@ export const Jobs = {
     deadLetter: false,
     cron: '7 * * * *',
   }),
-  /** Emails the owner the audit chain head once a day, an anchor kept outside the database. */
+  /**
+   * Emails the owner the audit chain head once per UTC day, an anchor kept outside the database.
+   * Runs hourly and does nothing once today's anchor exists, so a day missed because the API was
+   * down is caught up at the next hour.
+   */
   auditAnchor: define<Record<string, never>>({
     name: 'audit.anchor',
     retryLimit: 5,
@@ -117,7 +121,7 @@ export const Jobs = {
     retryBackoff: true,
     expireInSeconds: 300,
     deadLetter: true,
-    cron: '15 0 * * *',
+    cron: '15 * * * *',
   }),
 } as const;
 

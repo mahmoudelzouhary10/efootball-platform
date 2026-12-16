@@ -25,6 +25,8 @@ async function logout(page: import('@playwright/test').Page) {
 test('a player turns on two-step verification, then signs in with a code and with a recovery code', async ({
   page,
 }) => {
+  // Several sign-ins with codes: each may wait for a new 30-second step.
+  test.setTimeout(120_000);
   const username = uniqueName('mfa');
   await browserUser(page, username);
 
@@ -187,4 +189,22 @@ test('an admin cannot appoint admins (the option is not offered)', async ({ brow
   await expect(page.getByLabel('Role').locator('option')).toHaveText(['Platform reviewer']);
   await expect(page.getByRole('button', { name: 'Create a new token' })).toHaveCount(0);
   await ctx.close();
+});
+
+test('the running API schedules the audit anchor and the appointment sweep; the owner sees system health', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const schedules = await e2eSql('SELECT name, cron, timezone FROM pgboss.schedule ORDER BY name');
+  expect(schedules).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ name: 'audit.anchor', cron: '15 * * * *', timezone: 'UTC' }),
+      expect.objectContaining({ name: 'governance.role-change.sweep', cron: '7 * * * *' }),
+    ]),
+  );
+  const owner = await ensureOwner();
+  await signInWithCode(page, owner.username, owner.secret);
+  await page.goto('/admin');
+  await expect(page.getByRole('heading', { name: 'System health' })).toBeVisible();
+  await expect(page.getByText('Audit log anchor')).toBeVisible();
 });

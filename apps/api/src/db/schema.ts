@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   check,
+  date,
   customType,
   index,
   integer,
@@ -282,6 +283,19 @@ export const auditLogs = pgTable(
     ),
   ],
 );
+
+/**
+ * One anchor per UTC day: the chain head emailed to the owner. The email is the copy outside the
+ * database; this row records that it was made and which job delivered it, for monitoring.
+ */
+export const auditAnchors = pgTable('audit_anchors', {
+  day: date('day', { mode: 'string' }).primaryKey(),
+  seq: bigint('seq', { mode: 'number' }).notNull(),
+  hash: text('hash').notNull(),
+  ownerUserId: uuid('owner_user_id').references(() => users.id, { onDelete: 'restrict' }),
+  emailJobId: text('email_job_id'),
+  createdAt: createdAt(),
+});
 
 /** The newest chain position. One row (id = 1), written only by the audit_logs_chain trigger. */
 export const auditChainHead = pgTable(

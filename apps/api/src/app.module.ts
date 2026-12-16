@@ -12,6 +12,7 @@ import { AccessModule } from './modules/access/access.module';
 import { PermissionsGuard } from './modules/access/permissions.guard';
 import { AuditModule } from './modules/audit/audit.module';
 import { GovernanceModule } from './modules/governance/governance.module';
+import { OpsModule } from './modules/ops/ops.module';
 import { HealthController } from './modules/health/health.controller';
 import { AuthGuard } from './modules/identity/auth.guard';
 import { IdentityModule } from './modules/identity/identity.module';
@@ -43,6 +44,7 @@ class CoreModule {}
     IdentityModule,
     AccessModule,
     GovernanceModule,
+    OpsModule,
     MediaModule,
     PlayersModule,
     ClansModule,

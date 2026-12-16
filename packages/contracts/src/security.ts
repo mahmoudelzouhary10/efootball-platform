@@ -123,3 +123,16 @@ export interface StaffResponse {
 /** Result of POST /admin/staff/roles: applied now, or pending until `effectiveAt`. */
 export type RoleGrantResponse =
   { status: 'applied' } | { status: 'pending'; change: PendingRoleChange };
+
+export interface SystemHealthResponse {
+  ok: boolean;
+  /** Stable problem ids: no_audit_anchor, audit_anchor_stale, audit_anchor_email_failed, failed_jobs. */
+  problems: string[];
+  auditAnchor: {
+    day: string;
+    seq: number;
+    emailState: 'sent' | 'pending' | 'failed' | 'unknown';
+    ageHours: number;
+  } | null;
+  queues: { queue: string; retrying: number; failed: number; deadLetter: number }[];
+}
