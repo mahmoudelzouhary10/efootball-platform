@@ -98,7 +98,7 @@ Task status for P01 lives in the backlog table and is mirrored here when a task 
 | --------- | ----------------------- | ------------------------------------------ |
 | `ccf3701` | `main`                  | Last commit of Phase 2                     |
 | `1670765` | `docs/strategic-review` | Strategic review and second planning round |
-| (this)    | `docs/strategic-review` | Tracker, backlog, decision checkpoint      |
+| (latest)  | `docs/strategic-review` | Tracker, backlog, decision checkpoint      |
 
 ## 9. Next recommended action
 
