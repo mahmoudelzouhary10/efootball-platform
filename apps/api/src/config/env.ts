@@ -22,6 +22,13 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   /** Development only: human-readable logs through pino-pretty. */
   LOG_PRETTY: bool.default(true),
+  /** Run background job workers in this process (the API). Off for CLI tools and tests. */
+  JOBS_WORKERS: bool.default(true),
+  JOBS_SCHEMA: z
+    .string()
+    .regex(/^[a-z_][a-z0-9_]*$/)
+    .default('pgboss'),
+  JOBS_POLL_SECONDS: z.coerce.number().min(0.5).max(60).default(2),
 });
 
 export type AppConfig = z.infer<typeof envSchema> & {

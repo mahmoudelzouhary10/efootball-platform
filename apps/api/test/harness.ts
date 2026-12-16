@@ -12,6 +12,7 @@ import { Clock } from '../src/common/clock';
 import { LOG_DESTINATION } from '../src/common/logging/logging.module';
 import { REDIS } from '../src/common/redis/redis.module';
 import { DB, Database } from '../src/db/db.module';
+import { JobsService } from '../src/modules/jobs/jobs.service';
 import { Mailer, MemoryMailer } from '../src/modules/mail/mailer';
 import { applyTestEnv } from './env';
 
@@ -75,6 +76,7 @@ export async function createHarness(): Promise<Harness> {
 
   const db = app.get<Database>(DB);
   const redis = app.get<Redis>(REDIS);
+  const jobs = app.get(JobsService);
 
   return {
     app,
@@ -85,13 +87,14 @@ export async function createHarness(): Promise<Harness> {
     clock,
     logs: () => logLines.join(''),
     async drainJobs() {
-      // Background jobs arrive in P01-03; until then this is a no-op.
+      await jobs.drain();
     },
     async reset() {
       logLines.length = 0;
       await db.execute(
         sql`TRUNCATE users, sessions, auth_tokens, user_roles, audit_logs, media, player_profiles, clans, clan_applications, clan_memberships, clan_invitations, clan_join_requests RESTART IDENTITY CASCADE`,
       );
+      await jobs.deleteAllJobs();
       await redis.flushdb();
       mailer.clear();
       clock.reset();

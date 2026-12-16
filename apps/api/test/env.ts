@@ -13,6 +13,8 @@ export const TEST_ENV = {
   // Everything is logged (to memory) so tests can prove secrets never reach the logs.
   LOG_LEVEL: 'debug',
   LOG_PRETTY: 'false',
+  // Tests run queued jobs explicitly with harness.drainJobs().
+  JOBS_WORKERS: 'false',
 } as const;
 
 export function applyTestEnv(): void {

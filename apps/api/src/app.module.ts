@@ -14,6 +14,7 @@ import { AuditModule } from './modules/audit/audit.module';
 import { HealthController } from './modules/health/health.controller';
 import { AuthGuard } from './modules/identity/auth.guard';
 import { IdentityModule } from './modules/identity/identity.module';
+import { JobsModule } from './modules/jobs/jobs.module';
 import { MailModule } from './modules/mail/mail.module';
 import { ClansModule } from './modules/clans/clans.module';
 import { MediaModule } from './modules/media/media.module';
@@ -35,6 +36,7 @@ class CoreModule {}
     DbModule,
     RedisModule,
     CoreModule,
+    JobsModule,
     MailModule,
     AuditModule,
     IdentityModule,
