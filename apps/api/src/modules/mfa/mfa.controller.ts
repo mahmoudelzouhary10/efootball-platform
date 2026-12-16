@@ -10,6 +10,7 @@ import {
 import type { Request } from 'express';
 import { requestMeta } from '../../common/http/request-meta';
 import { ZodPipe } from '../../common/validation/zod-body.pipe';
+import { RequireStepUp } from '../access/permissions.guard';
 import { CurrentAuth } from '../identity/auth.decorators';
 import type { AuthContext } from '../identity/session.service';
 import { MfaService } from './mfa.service';
@@ -41,6 +42,7 @@ export class MfaController {
 
   @Post('mfa/recovery-codes')
   @HttpCode(200)
+  @RequireStepUp()
   regenerate(
     @CurrentAuth() auth: AuthContext,
     @Req() req: Request,

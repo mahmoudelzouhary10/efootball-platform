@@ -283,7 +283,7 @@ describe('step-up and turning MFA off', () => {
   });
 
   it('staff cannot turn it off', async () => {
-    const actor = await enableMfa(h, await moderator(h, 'a_reviewer'));
+    const actor = await moderator(h, 'a_reviewer');
     const res = await h.http
       .post(`${API}/auth/mfa/disable`)
       .set('Cookie', actor.cookie)
@@ -296,7 +296,7 @@ describe('step-up and turning MFA off', () => {
 describe('owner notifications for staff sign-ins', () => {
   it('emails the owner when staff sign in from a new device, not on a known one', async () => {
     await owner(h, 'the_owner');
-    const reviewer = await enableMfa(h, await moderator(h, 'a_reviewer'));
+    const reviewer = await moderator(h, 'a_reviewer');
     await h.drainJobs();
     h.mailer.clear();
 

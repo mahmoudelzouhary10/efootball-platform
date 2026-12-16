@@ -51,18 +51,19 @@ export async function player(
 }
 
 /**
- * A staff account ready for privileged requests. Roles are granted directly (the server-side
- * path); the API flow with its delays is tested in governance.int.test.ts.
+ * A staff account ready for privileged requests: role granted directly (the server-side path;
+ * the API flow with its delays is tested in governance.int.test.ts), then two-step verification
+ * turned on through the API, which also verifies this session. Staff cannot act without it.
  */
 export async function staff(
   h: Harness,
   username: string,
   role: 'owner' | 'admin' | 'moderator',
-): Promise<Actor> {
+): Promise<MfaActor> {
   const actor = await verifiedUser(h, username);
   if (role === 'owner') await h.app.get(RoleService).bootstrapOwner(username);
   else await h.app.get(RoleService).grant(username, role, null);
-  return actor;
+  return enableMfa(h, actor);
 }
 
 export const owner = (h: Harness, username = 'site_owner') => staff(h, username, 'owner');

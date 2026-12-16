@@ -2,6 +2,7 @@ import { desc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { auditLogs, users } from '../src/db/schema';
 import { RoleService } from '../src/modules/access/role.service';
+import { admin } from './fixtures';
 import { createHarness, Harness, sessionCookie, validUser } from './harness';
 
 let h: Harness;
@@ -81,8 +82,7 @@ describe('authorization', () => {
   });
 
   it('lets admins page through the audit log, newest first', async () => {
-    const cookie = await signUp('admin_user');
-    await h.app.get(RoleService).grant('admin_user', 'admin', null);
+    const { cookie } = await admin(h, 'admin_user');
     for (let i = 0; i < 3; i++) await signUp(`filler_${i}`);
 
     const first = await h.http.get(`${API}/admin/audit-logs?limit=2`).set('Cookie', cookie);
@@ -107,8 +107,7 @@ describe('authorization', () => {
   });
 
   it('rejects an out-of-range page size', async () => {
-    const cookie = await signUp('admin_two');
-    await h.app.get(RoleService).grant('admin_two', 'admin', null);
+    const { cookie } = await admin(h, 'admin_two');
     const res = await h.http.get(`${API}/admin/audit-logs?limit=500`).set('Cookie', cookie);
     expect(res.status).toBe(400);
   });

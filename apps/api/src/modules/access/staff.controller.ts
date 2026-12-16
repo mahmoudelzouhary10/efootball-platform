@@ -8,7 +8,7 @@ import type { PlatformRole } from '../../db/schema';
 import { CurrentAuth } from '../identity/auth.decorators';
 import type { AuthContext } from '../identity/session.service';
 import { Permission } from './permissions';
-import { RequirePermissions } from './permissions.guard';
+import { RequirePermissions, RequireStepUp } from './permissions.guard';
 import { RoleService } from './role.service';
 
 /** Staff role management. Appointments (with their 24-hour delay) are in GovernanceController. */
@@ -19,6 +19,7 @@ export class StaffController {
   @Post(':username/roles/:role/revoke')
   @HttpCode(204)
   @RequirePermissions(Permission.ROLE_GRANT)
+  @RequireStepUp()
   async revoke(
     @CurrentAuth() auth: AuthContext,
     @Param('username') username: string,

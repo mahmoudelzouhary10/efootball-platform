@@ -110,7 +110,8 @@ describe('successful recovery', () => {
 
 describe('malicious or mistaken recovery attempts change nothing', () => {
   async function expectUnchanged(o: Awaited<ReturnType<typeof setUpOwner>>) {
-    expect(await h.db.select().from(userMfa)).toHaveLength(1);
+    const [owner] = await h.db.select().from(users).where(eq(users.username, 'the_owner'));
+    expect(await h.db.select().from(userMfa).where(eq(userMfa.userId, owner!.id))).toHaveLength(1);
     expect((await h.http.get(`${API}/auth/me`).set('Cookie', o.cookie)).status).toBe(200);
   }
 
@@ -185,7 +186,8 @@ describe('no HTTP route reaches recovery', () => {
     expect(paths.length).toBeGreaterThan(10);
     // The only "recover…" route is the user's own MFA recovery-code rotation.
     expect(paths.filter((p) => /recover/i.test(p))).toEqual(['/api/v1/auth/mfa/recovery-codes']);
-    expect(paths.filter((p) => /owner/i.test(p))).toEqual([]);
+    // The only owner route issues a new token (owner, fresh code); none uses one.
+    expect(paths.filter((p) => /owner/i.test(p))).toEqual(['/api/v1/admin/owner/emergency-token']);
   });
 
   it('after recovery, the owner signs in and must set up MFA again', async () => {
