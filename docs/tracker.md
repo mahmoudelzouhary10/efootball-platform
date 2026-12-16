@@ -2,19 +2,19 @@
 
 **Read this first in any new session.** It is the single place that says where the project stands. Update it at every meaningful milestone (end of a task, a failed test that blocks, a new decision, a phase report).
 
-- **Last updated:** 16 Dec 2026, by Claude (pre-implementation checkpoint).
-- **Stage:** planning finished. Waiting for the owner to approve Phase 01 and the four blocking decisions.
-- **Application code changed since Phase 2:** none.
+- **Last updated:** 16 Dec 2026, by Claude (Phase 01 in progress: API tasks and English-only done, web security screens next).
+- **Stage:** Phase 01 approved by the owner (O-4, O-45, O-111 with O-40 and O-11, O-8 approved on 16 Dec). Implementation on `feat/phase-01-foundation`.
+- **Interim results (16 Dec):** API 241/241 tests, e2e 30/30 (desktop and mobile). P01-01 to P01-12 committed; P01-13 (web screens) in progress.
 
 ## 1. Where things are
 
-| Item                       | Value                                                                                                          |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Production branch          | `main` at `ccf3701` (Phases 1–2). Never committed to directly.                                                 |
-| Documentation branch       | `docs/strategic-review` (this file). Docs only. Not merged.                                                    |
-| Next implementation branch | `feat/phase-01-foundation`, created from `main` only after the owner approves Phase 01                         |
-| Design branches (history)  | `design/concepts`, `design/matchnight`. Not merged. Their stale `.next` cache breaks local typecheck (see §5). |
-| Deployed                   | Nothing. No paid service is active.                                                                            |
+| Item                      | Value                                                                                                          |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Production branch         | `main` at `ccf3701` (Phases 1–2). Never committed to directly.                                                 |
+| Documentation branch      | `docs/strategic-review` (this file). Docs only. Not merged.                                                    |
+| Implementation branch     | `feat/phase-01-foundation` = `main` + the docs commits + Phase 01. Not merged, not deployed.                   |
+| Design branches (history) | `design/concepts`, `design/matchnight`. Not merged. Their stale `.next` cache breaks local typecheck (see §5). |
+| Deployed                  | Nothing. No paid service is active.                                                                            |
 
 ## 2. Verified baseline (16 Dec 2026, clean checkout of `main` at `ccf3701`)
 
