@@ -66,7 +66,7 @@ or every user would share the Next server's IP.
 
 ## Phase 01 changes (foundation and security)
 
-- **English-only interface (O-101).** One locale, no locale in URLs, `/ar` and `/en` redirect permanently (308). User content in any language is isolated with `<bdi>`, `dir="auto"` and FSI/PDI marks (`apps/web/src/lib/bidi.ts`). next-intl stays until stage 2.
+- **English-only interface (O-101).** One locale, no locale in URLs, `/ar` and `/en` redirect permanently (308). User content in any language is isolated with `<bdi>`, `dir="auto"` and FSI/PDI marks (`apps/web/src/lib/bidi.ts`). Interface copy is one catalogue, `apps/web/src/messages/en.json`, read through `apps/web/src/lib/copy.ts`. That file does a lookup, `{name}` values and plurals; it is not a translation framework. Dates are en-GB, 24-hour, in UTC with a label (O-103). next-intl was removed in P02-02.
 - **Logging.** nestjs-pino, JSON lines, a request id per request (`X-Request-Id`). Redaction by sensitive key at any depth and by `key=value` pairs in text (`common/logging/redact.ts`).
 - **Background jobs (O-45).** pg-boss inside Postgres, schema `pgboss`. Jobs are enqueued in the transaction that causes them (`JobsService.enqueue(def, data, { tx })`), delivered at least once, handled idempotently. Workers run in the API process (`JOBS_WORKERS`). Queues and policies: `modules/jobs/job-definitions.ts`.
 - **Email** goes through the `email.send` job. Link tokens are created by the worker; `email_deliveries` makes delivery idempotent.

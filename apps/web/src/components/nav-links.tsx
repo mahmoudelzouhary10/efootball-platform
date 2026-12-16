@@ -1,8 +1,9 @@
 'use client';
 
 import { Gauge, Home, LayoutDashboard, LogIn, Shield, type LucideIcon } from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import { Link, usePathname } from '@/i18n/routing';
+import { useTranslations } from '@/lib/copy';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { cx } from './ui';
 
 export interface NavItem {

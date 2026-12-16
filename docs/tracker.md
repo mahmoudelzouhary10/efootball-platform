@@ -8,12 +8,12 @@
 
 ## 1. Where things are
 
-| Item                  | Value                                                                                                             |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Production branch     | `main` at `ccf3701` (Phases 1–2). Untouched.                                                                      |
-| Implementation branch | `feat/phase-01-foundation`, pushed to GitHub. `main` + the docs commits + Phase 01. **Not merged, not deployed.** |
-| Documentation branch  | `docs/strategic-review` (fully contained in the implementation branch)                                            |
-| Deployed              | Nothing. No paid service is active.                                                                               |
+| Item                  | Value                                                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Production branch     | `main` at **`c755122`**: Phase 01 merged on 16 Dec 2026 (PR #1, merge commit), after every owner condition was checked. Not deployed. |
+| Implementation branch | `feat/phase-02-identity-organizers-pwa`, branched from `c755122`. Not merged, not deployed.                                           |
+| Documentation branch  | `docs/strategic-review` (fully contained in the implementation branch)                                                                |
+| Deployed              | Nothing. No paid service is active.                                                                                                   |
 
 ## 2. Verified results
 

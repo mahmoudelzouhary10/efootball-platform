@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useTranslations } from '@/lib/copy';
 import { useMemo } from 'react';
 import { ApiError } from './api';
 

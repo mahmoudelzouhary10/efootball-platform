@@ -4,7 +4,7 @@ import type { CountryOptions } from '@/components/country-select';
 import { countryName, flagEmoji } from '@/components/identity';
 
 /** Localized, sorted country list for the picker. Built once per request on the server. */
-export function countryOptions(locale: string): CountryOptions {
+export function countryOptions(locale = 'en'): CountryOptions {
   const collator = new Intl.Collator(locale);
   const build = (codes: readonly string[]) =>
     codes

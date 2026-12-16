@@ -1,6 +1,6 @@
 import type { ClanRole } from '@efp/contracts';
 import { Crown, ShieldCheck, ShieldQuestion, Star } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from '@/lib/copy';
 import { Chip, cx } from './ui';
 
 /**
@@ -158,7 +158,7 @@ export function flagEmoji(code: string): string {
     .join('');
 }
 
-export function countryName(code: string, locale: string): string {
+export function countryName(code: string, locale = 'en'): string {
   try {
     return new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? code;
   } catch {
@@ -168,11 +168,11 @@ export function countryName(code: string, locale: string): string {
 
 export function Country({
   code,
-  locale,
+  locale = 'en',
   className,
 }: {
   code: string;
-  locale: string;
+  locale?: string;
   className?: string;
 }) {
   return (

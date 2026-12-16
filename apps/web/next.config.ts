@@ -1,8 +1,4 @@
 import type { NextConfig } from 'next';
-import createNextIntlPlugin from 'next-intl/plugin';
-
-const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
-
 /**
  * Where the Next.js server reaches the API. Read at BUILD time for rewrites (Next bakes them into
  * the build) and at runtime for server-side session lookups. In production the reverse proxy
@@ -38,4 +34,4 @@ const config: NextConfig = {
   },
 };
 
-export default withNextIntl(config);
+export default config;
