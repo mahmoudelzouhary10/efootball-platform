@@ -2,8 +2,8 @@
 
 **Read this first in any new session.** It is the single place that says where the project stands. Update it at every meaningful milestone.
 
-- **Last updated:** 16 Dec 2026, by Claude, at the end of Phase 01.
-- **Stage:** **Phase 01 complete**, waiting for the owner's review. Phase 02 needs the owner's separate approval and must not start before it.
+- **Last updated:** 16 Dec 2026, by Claude, after the Phase 01 acceptance review.
+- **Stage:** **Phase 01 accepted by Claude's review and open for the owner's review as draft PR #1** (https://github.com/mahmoudelzouhary10/efootball-platform/pull/1). It is not merged or deployed. The Phase 02 scope is proposed in `roadmap/backlog.md` §3b; implementing it needs the owner's approval.
 - **Owner decisions approved on 16 Dec 2026:** O-4 (sequence), O-45 (pg-boss, after the transactional test passed), O-111 with O-40 and O-11 (governance Model A, MFA, owner role), O-8 (roles added progressively), and all 13 Phase 01 tasks.
 
 ## 1. Where things are
@@ -15,7 +15,23 @@
 | Documentation branch  | `docs/strategic-review` (fully contained in the implementation branch)                                            |
 | Deployed              | Nothing. No paid service is active.                                                                               |
 
-## 2. Verified results (16 Dec 2026, clean checkout of `feat/phase-01-foundation` at `698d77f`)
+## 2. Verified results
+
+**Acceptance review, 16 Dec 2026, at `e902fa2`:**
+
+- Contracts 25/25, API 254/254 (23 files), end-to-end 42/42, for a total of **321/321**.
+- Typecheck and format pass. `pnpm audit --prod` is clean.
+- Migrations 0000–0008 show no drift.
+
+**What the review fixed:**
+
+1. A non-production `NODE_ENV` is refused on public URLs, so development defaults can't run in production.
+2. The daily audit anchor is now recorded (`audit_anchors`), retried every hour and caught up after an outage. It is monitored through `GET /admin/system-health` and the admin card, and the server warns at start-up when the anchor is older than 26 hours.
+3. The cross-spawn advisory is fixed with an override.
+
+Full report: `integration/phase-01.md`.
+
+**Earlier result, at `698d77f`:**
 
 Real Postgres 16 and Redis 7, Node 22.23, system Chrome for end-to-end.
 
@@ -53,31 +69,39 @@ Not verified here: the CI `docker-dev-env` job (no Docker in this workspace), Li
 
 ## 4. Known limitations
 
-- **Hash chain trust:** a database superuser can rewrite the whole chain; only the emailed daily anchor detects it. Nothing runs `audit:verify` on a schedule yet. (`operations/audit-log.md`)
+- **Hash chain trust:** a database superuser can rewrite the whole chain. Only the emailed daily anchor detects it, and only if the owner keeps the emails outside the database. The anchor is now scheduled and monitored; `audit:verify` is still run by hand. (`operations/audit-log.md`)
 - **Email is at least once:** a crash between the provider accepting a message and the delivery record can send it twice (the Message-ID lets receivers drop it).
 - **Search does not normalise Arabic** (alef forms, diacritics, ta marbuta): `أحمد` does not find `احمد`. Planned with multilingual search in P03.
 - **Names reject all Unicode format characters** (to stop direction spoofing). This also rejects the zero-width joiner and non-joiner, so some emoji sequences and Persian spellings cannot be used in names.
 - **Dates use the `en` locale** (12-hour clock); O-103's en-GB 24-hour default is not applied yet.
-- **No admin tool to reset another user's MFA** (if staff lose their phone and codes). Today: the owner uses a database script; the owner's own case is covered by `owner:recover`.
+- **No admin tool to reset another user's MFA.** A staff member who loses their phone and codes can still be **removed** at once: revoking a role needs nothing from them. They can't be **restored** except by a database script. The owner's own case is covered by `owner:recover`. Proposed fix: P02-01.
 - **Staff sign-in alerts compare browser and system only**, not location.
 - **Step-up and MFA are not offered to the future Flutter app** (bearer tokens, O-29) yet.
 
 ## 5. Technical debt
 
-- next-intl is still in 45 files (removed in stage 2 with the design rollout, P02-E3).
+- next-intl is still in 51 files: 47 `useTranslations`, 49 `getTranslations`, 19 `setRequestLocale`, 450 strings. It is removed in P02-02, separately from the design rollout.
 - The web typecheck includes `.next/types`, so a stale local `.next` folder can break it (`rm -rf apps/web/.next`).
 - pg-boss runs inside the API process; a separate worker process is a deployment option later (same code).
 - The e2e suite creates one owner per run and shares it between tests.
 
 ## 6. Outstanding decisions
 
-**Blocking Phase 02:** O-1 (design v2 as the direction), O-5 with O-18 (Game ID verification method and the in-game facts), O-114 and O-115 (Verified organizer criteria, Official organizers at launch). Before Phase 03: O-16, O-13, O-9. Full list: `decisions/owner-decision-register-v2.md`, Part 0.
+**Blocking Phase 02:**
+
+- O-1: design v2.1 as the direction. Preview: `design/v2.1/`.
+- O-5 with O-18: the Game ID verification method, and confirming the in-game facts.
+- O-114 and O-115: the Verified organizer criteria, and Official organizers.
+- New, O-120: who may approve an MFA reset.
+- New, O-122: whether a Verified Game ID is required for organizer-run competitions and official rosters.
+
+Recommendations are in `roadmap/backlog.md` §3b. Before Phase 03: O-16, O-13, O-9. Full list: `decisions/owner-decision-register-v2.md`, Part 0.
 
 ## 7. Next recommended action
 
-1. The owner reviews the Phase 01 completion report and the branch.
-2. The owner decides the Phase 02 blockers above.
-3. Then, with approval: plan Phase 02 from backlog §5 (P02-E1 to P02-E4).
+1. The owner reviews draft PR #1 and approves, or doesn't approve, the merge into `main`.
+2. The owner approves the v2.1 design (O-1) and decides O-5, O-18, O-114, O-115, O-120 and O-122.
+3. With approval, Phase 02 runs in this order: P02-01 → P02-02 → P02-03 → P02-04 → P02-05 → P02-06 (backlog §3b).
 
 ## 8. How to run Phase 01 locally
 
