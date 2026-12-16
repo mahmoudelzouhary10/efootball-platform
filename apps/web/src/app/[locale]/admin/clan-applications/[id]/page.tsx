@@ -7,6 +7,7 @@ import { buttonClass, Card, Chip, PageContainer } from '@/components/ui';
 import { Link } from '@/i18n/routing';
 import { getCurrentUser, isStaff, serverGet } from '@/lib/session';
 import { ReviewActions } from './review-actions';
+import { isolate } from '@/lib/bidi';
 
 const STATUS_TONE = {
   pending: 'amber',
@@ -65,7 +66,9 @@ export default async function ReviewApplicationPage({
             <Crest logoUrl={app.logoUrl} tag={app.tag} name={app.name} size="xl" />
             <div className="min-w-0 flex-1">
               <Chip tone={STATUS_TONE[app.status]}>{tStatus(app.status)}</Chip>
-              <h1 className="mt-2 text-3xl font-bold">{app.name}</h1>
+              <h1 className="mt-2 text-3xl font-bold">
+                <bdi>{app.name}</bdi>
+              </h1>
               <ClanTag tag={app.tag} className="text-base" />
               <p className="mt-2 text-xs text-ink-faint">
                 {t('submitted', { date: date(app.createdAt) })}
@@ -77,7 +80,9 @@ export default async function ReviewApplicationPage({
           <dl className="grid gap-4 rounded-[var(--radius-control)] border border-line p-4 text-sm">
             <div className="grid gap-1 sm:grid-cols-[9rem_1fr]">
               <dt className="text-ink-muted">{tApply('name')}</dt>
-              <dd className="font-medium">{app.name}</dd>
+              <dd className="font-medium">
+                <bdi>{app.name}</bdi>
+              </dd>
             </div>
             <div className="grid gap-1 sm:grid-cols-[9rem_1fr]">
               <dt className="text-ink-muted">{tApply('tag')}</dt>
@@ -102,7 +107,9 @@ export default async function ReviewApplicationPage({
             </div>
             <div className="grid gap-1 sm:grid-cols-[9rem_1fr]">
               <dt className="text-ink-muted">{tApply('description')}</dt>
-              <dd className="whitespace-pre-line leading-relaxed">{app.description}</dd>
+              <dd dir="auto" className="whitespace-pre-line leading-relaxed">
+                {app.description}
+              </dd>
             </div>
             <div className="grid gap-1 sm:grid-cols-[9rem_1fr]">
               <dt className="text-ink-muted">{tApply('contactUrl')}</dt>
@@ -124,7 +131,9 @@ export default async function ReviewApplicationPage({
           {app.rejectionReason && (
             <div className="mt-5 rounded-[var(--radius-control)] border border-danger/40 bg-danger/10 p-4 text-sm">
               <p className="font-semibold text-[#ffb3b5]">{t('rejectReason')}</p>
-              <p className="mt-1">{app.rejectionReason}</p>
+              <p dir="auto" className="mt-1">
+                {app.rejectionReason}
+              </p>
             </div>
           )}
         </Card>
@@ -154,7 +163,7 @@ export default async function ReviewApplicationPage({
               <p className="text-sm text-ink-muted">
                 {app.reviewedAt &&
                   (app.reviewedBy
-                    ? t('decidedBy', { name: app.reviewedBy, date: date(app.reviewedAt) })
+                    ? t('decidedBy', { name: isolate(app.reviewedBy), date: date(app.reviewedAt) })
                     : t('decidedOn', { date: date(app.reviewedAt) }))}
               </p>
               {app.clanTag && (
@@ -176,7 +185,9 @@ export default async function ReviewApplicationPage({
             >
               <Avatar url={app.applicant.avatarUrl} name={app.applicant.displayName} size="md" />
               <div className="min-w-0">
-                <p className="truncate font-medium">{app.applicant.displayName}</p>
+                <p className="truncate font-medium">
+                  <bdi>{app.applicant.displayName}</bdi>
+                </p>
                 <p className="truncate text-xs text-ink-muted" dir="ltr">
                   @{app.applicant.username}
                 </p>

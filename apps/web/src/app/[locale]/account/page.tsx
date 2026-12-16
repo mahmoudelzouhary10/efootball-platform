@@ -1,3 +1,4 @@
+import { ROLE_LABELS, type PlatformRoleName } from '@efp/contracts';
 import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
 import { Card } from '@/components/ui';
 import { redirect } from '@/i18n/routing';
@@ -53,7 +54,9 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
           {user.roles.length > 0 && (
             <div>
               <dt className="text-xs text-ink-muted">{t('roles')}</dt>
-              <dd className="mt-1">{user.roles.join('، ')}</dd>
+              <dd className="mt-1">
+                {user.roles.map((r) => ROLE_LABELS[r as PlatformRoleName] ?? r).join(', ')}
+              </dd>
             </div>
           )}
         </dl>

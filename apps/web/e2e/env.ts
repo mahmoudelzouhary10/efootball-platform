@@ -24,6 +24,11 @@ export const E2E = {
       MAIL_TRANSPORT: 'file',
       MAIL_FILE: this.mailFile,
       MEDIA_DIR: path.resolve(__dirname, '../.e2e-media'),
+      // The real job workers run in the e2e API; poll often so emails arrive quickly.
+      JOBS_WORKERS: 'true',
+      JOBS_POLL_SECONDS: '0.5',
+      LOG_PRETTY: 'false',
+      MFA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
     };
   },
 };

@@ -10,6 +10,10 @@ async function main() {
   await client.connect();
   await client.query('DROP SCHEMA IF EXISTS public CASCADE');
   await client.query('DROP SCHEMA IF EXISTS drizzle CASCADE');
+  // The API is already running (Playwright starts servers before this setup) and owns the
+  // pg-boss schema, so empty the queues rather than drop the schema under it.
+  const { rows } = await client.query("SELECT to_regclass('pgboss.job') AS t");
+  if (rows[0].t) await client.query('DELETE FROM pgboss.job');
   await client.query('CREATE SCHEMA public');
   await client.end();
   await runMigrations(process.env.DATABASE_URL);

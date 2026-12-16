@@ -10,6 +10,7 @@ import { Alert, Button, Field, TextArea } from '@/components/ui';
 import { apiPatch, apiPost } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { useErrorText } from '@/lib/use-error-text';
+import { isolate } from '@/lib/bidi';
 
 // ── members ─────────────────────────────────────────────────────────────────
 
@@ -145,7 +146,7 @@ export function MemberActions({
 
       <ConfirmDialog
         open={dialog === 'kick'}
-        title={t('kickTitle', { name: member.displayName })}
+        title={t('kickTitle', { name: isolate(member.displayName) })}
         body={t('kickBody')}
         confirmLabel={t('kick')}
         tone="danger"
@@ -161,8 +162,8 @@ export function MemberActions({
       />
       <ConfirmDialog
         open={dialog === 'transfer'}
-        title={t('transferTitle', { name: member.displayName })}
-        body={t('transferBody', { name: member.displayName })}
+        title={t('transferTitle', { name: isolate(member.displayName) })}
+        body={t('transferBody', { name: isolate(member.displayName) })}
         confirmLabel={t('transfer')}
         loading={pending === 'transfer'}
         error={error}
@@ -220,7 +221,7 @@ export function InviteForm({ tag }: { tag: string }) {
       <Button type="submit" variant="secondary" loading={pending === 'invite'}>
         {t('invite')}
       </Button>
-      {sentTo && <Alert tone="success">{t('invited', { name: sentTo })}</Alert>}
+      {sentTo && <Alert tone="success">{t('invited', { name: isolate(sentTo) })}</Alert>}
       {error && <Alert tone="error">{error}</Alert>}
     </form>
   );

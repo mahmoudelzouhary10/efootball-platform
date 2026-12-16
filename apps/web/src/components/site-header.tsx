@@ -1,9 +1,7 @@
 import type { MeResponse } from '@efp/contracts';
-import { getLocale, getTranslations } from 'next-intl/server';
-import { Suspense } from 'react';
+import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/routing';
 import { isStaff } from '@/lib/session';
-import { LanguageSwitch } from './language-switch';
 import { BottomNav, HeaderNav, type NavItem } from './nav-links';
 import { buttonClass } from './ui';
 
@@ -30,8 +28,7 @@ export function Mark({ className = 'size-8' }: { className?: string }) {
 }
 
 export async function SiteHeader({ user }: { user: MeResponse | null }) {
-  const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
-  const otherLocale = locale === 'ar' ? 'en' : 'ar';
+  const t = await getTranslations();
   const items = navItems(user);
 
   return (
@@ -49,17 +46,6 @@ export async function SiteHeader({ user }: { user: MeResponse | null }) {
           </div>
 
           <div className="flex items-center gap-1 whitespace-nowrap text-sm">
-            {/* The switch reads the query string (to keep ?token= on auth links), which only
-                exists client-side; the fallback keeps the header fully server-rendered. */}
-            <Suspense
-              fallback={
-                <Link href="/" locale={otherLocale} className="rounded-lg px-3 py-2 text-ink-muted">
-                  {t('nav.language')}
-                </Link>
-              }
-            >
-              <LanguageSwitch label={t('nav.language')} />
-            </Suspense>
             {user ? (
               <Link
                 href="/account"

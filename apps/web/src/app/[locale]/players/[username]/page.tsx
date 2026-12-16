@@ -33,7 +33,9 @@ export default async function PlayerPage({ params }: Params) {
         <div className="flex flex-col items-center gap-5 p-6 text-center sm:flex-row sm:items-center sm:gap-7 sm:p-8 sm:text-start">
           <Avatar url={player.avatarUrl} name={player.displayName} size="xl" />
           <div className="min-w-0 flex-1">
-            <h1 className="text-3xl font-bold sm:text-4xl">{player.displayName}</h1>
+            <h1 className="text-3xl font-bold sm:text-4xl">
+              <bdi>{player.displayName}</bdi>
+            </h1>
             <p className="mt-1 text-ink-muted" dir="ltr">
               @{player.username}
             </p>
@@ -81,7 +83,7 @@ export default async function PlayerPage({ params }: Params) {
               />
               <div className="min-w-0">
                 <p className="truncate font-display text-lg font-semibold group-hover:text-accent">
-                  {player.clan.name}
+                  <bdi>{player.clan.name}</bdi>
                 </p>
                 <div className="mt-1 flex items-center gap-2">
                   <ClanTag tag={player.clan.tag} className="text-xs" />
@@ -97,7 +99,9 @@ export default async function PlayerPage({ params }: Params) {
         {player.bio && (
           <Card className="md:col-span-2">
             <h2 className="mb-2 text-sm font-semibold text-ink-muted">{t('bio')}</h2>
-            <p className="whitespace-pre-line">{player.bio}</p>
+            <p dir="auto" className="whitespace-pre-line">
+              {player.bio}
+            </p>
           </Card>
         )}
       </div>

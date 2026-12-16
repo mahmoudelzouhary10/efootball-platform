@@ -7,7 +7,7 @@ import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { preload } from 'react-dom';
 import { SiteHeader } from '@/components/site-header';
-import { directionOf, routing } from '@/i18n/routing';
+import { routing } from '@/i18n/routing';
 import { getCurrentUser } from '@/lib/session';
 
 export const viewport: Viewport = { themeColor: '#0e1420', width: 'device-width', initialScale: 1 };
@@ -36,12 +36,9 @@ export default async function LocaleLayout({
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
 
-  // Preload the faces that render the first headline and body text in this locale.
-  const subset = locale === 'ar' ? 'arabic' : 'latin';
-  for (const file of [
-    `readex-pro-${subset}-700-normal`,
-    `ibm-plex-sans-arabic-${subset}-400-normal`,
-  ]) {
+  // Preload the Latin faces of the interface. The Arabic subsets of the same families stay
+  // available (unicode-range) for user content in Arabic: names, clan names, chat.
+  for (const file of ['readex-pro-latin-700-normal', 'ibm-plex-sans-arabic-latin-400-normal']) {
     preload(`/fonts/${file}.woff2`, { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });
   }
 
@@ -49,7 +46,7 @@ export default async function LocaleLayout({
   const t = await getTranslations({ locale, namespace: 'nav' });
 
   return (
-    <html lang={locale} dir={directionOf(locale)}>
+    <html lang="en" dir="ltr">
       <body>
         <a
           href="#main"

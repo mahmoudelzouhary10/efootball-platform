@@ -96,7 +96,7 @@ export default async function ApplicationsQueuePage({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="truncate font-display text-lg font-semibold group-hover:text-accent">
-                      {app.name}
+                      <bdi>{app.name}</bdi>
                     </p>
                     <ClanTag tag={app.tag} className="text-xs" />
                   </div>
