@@ -9,7 +9,11 @@ export const Permission = {
   /** Open the admin area (overview, queues). Each queue also needs its own review permission. */
   ADMIN_ACCESS: 'admin.access',
   AUDIT_LOG_READ: 'audit_log.read',
+  /** Grant and revoke the platform reviewer role. */
   ROLE_GRANT: 'role.grant',
+  /** Appoint and remove admins. Owner only (governance Model A). */
+  ADMIN_ROLE_MANAGE: 'role.admin.manage',
+  STAFF_READ: 'staff.read',
   USER_DISABLE: 'user.disable',
   CLAN_APPLICATION_REVIEW: 'clan_application.review',
   ORGANIZER_APPLICATION_REVIEW: 'organizer_application.review',
@@ -18,9 +22,13 @@ export const Permission = {
 
 export type Permission = (typeof Permission)[keyof typeof Permission];
 
+/** Permissions only the owner holds. */
+export const OWNER_ONLY: readonly Permission[] = [Permission.ADMIN_ROLE_MANAGE];
+
 /** Versioned with the code on purpose: permission changes go through review, not a UI. */
 export const ROLE_PERMISSIONS: Record<PlatformRole, readonly Permission[]> = {
-  admin: Object.values(Permission),
+  owner: Object.values(Permission),
+  admin: Object.values(Permission).filter((p) => !OWNER_ONLY.includes(p)),
   moderator: [
     Permission.ADMIN_ACCESS,
     Permission.CLAN_APPLICATION_REVIEW,
@@ -28,6 +36,9 @@ export const ROLE_PERMISSIONS: Record<PlatformRole, readonly Permission[]> = {
     Permission.DISPUTE_ESCALATION_RESOLVE,
   ],
 };
+
+/** Roles whose holders must use two-step verification for anything privileged. */
+export const PRIVILEGED_ROLES: readonly PlatformRole[] = ['owner', 'admin', 'moderator'];
 
 export function permissionsFor(roles: readonly PlatformRole[]): Set<Permission> {
   return new Set(roles.flatMap((r) => ROLE_PERMISSIONS[r] ?? []));

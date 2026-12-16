@@ -36,6 +36,23 @@ export const ErrorCode = {
   JOIN_REQUEST_NOT_PENDING: 'JOIN_REQUEST_NOT_PENDING',
   LEADER_MUST_TRANSFER: 'LEADER_MUST_TRANSFER',
   CANNOT_TARGET_SELF: 'CANNOT_TARGET_SELF',
+  // Phase 01 — governance and security
+  /** A staff action needs two-step verification set up on the account first. */
+  MFA_ENROLLMENT_REQUIRED: 'MFA_ENROLLMENT_REQUIRED',
+  /** This session was not opened with two-step verification; sign in again. */
+  MFA_SESSION_REQUIRED: 'MFA_SESSION_REQUIRED',
+  MFA_CODE_INVALID: 'MFA_CODE_INVALID',
+  MFA_ALREADY_ENABLED: 'MFA_ALREADY_ENABLED',
+  MFA_NOT_ENABLED: 'MFA_NOT_ENABLED',
+  /** Staff cannot turn two-step verification off while they hold a role. */
+  MFA_REQUIRED_FOR_ROLE: 'MFA_REQUIRED_FOR_ROLE',
+  /** Re-enter a code: the action needs a recent confirmation. */
+  STEP_UP_REQUIRED: 'STEP_UP_REQUIRED',
+  OWNER_IMMUTABLE: 'OWNER_IMMUTABLE',
+  ROLE_NOT_HELD: 'ROLE_NOT_HELD',
+  ROLE_ALREADY_HELD: 'ROLE_ALREADY_HELD',
+  ROLE_CHANGE_PENDING: 'ROLE_CHANGE_PENDING',
+  ROLE_CHANGE_NOT_PENDING: 'ROLE_CHANGE_NOT_PENDING',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

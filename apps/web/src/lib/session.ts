@@ -39,4 +39,4 @@ export const getCurrentUser = cache(async (): Promise<MeResponse | null> => {
 });
 
 export const isStaff = (user: MeResponse | null) =>
-  !!user?.roles.some((r) => r === 'admin' || r === 'moderator');
+  !!user?.roles.some((r) => r === 'owner' || r === 'admin' || r === 'moderator');

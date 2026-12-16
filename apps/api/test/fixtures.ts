@@ -49,17 +49,24 @@ export async function player(
   return actor;
 }
 
-export async function admin(h: Harness, username = 'site_admin'): Promise<Actor> {
+/**
+ * A staff account ready for privileged requests. Roles are granted directly (the server-side
+ * path); the API flow with its delays is tested in governance.int.test.ts.
+ */
+export async function staff(
+  h: Harness,
+  username: string,
+  role: 'owner' | 'admin' | 'moderator',
+): Promise<Actor> {
   const actor = await verifiedUser(h, username);
-  await h.app.get(RoleService).grant(username, 'admin', null);
+  if (role === 'owner') await h.app.get(RoleService).bootstrapOwner(username);
+  else await h.app.get(RoleService).grant(username, role, null);
   return actor;
 }
 
-export async function moderator(h: Harness, username = 'site_mod'): Promise<Actor> {
-  const actor = await verifiedUser(h, username);
-  await h.app.get(RoleService).grant(username, 'moderator', null);
-  return actor;
-}
+export const owner = (h: Harness, username = 'site_owner') => staff(h, username, 'owner');
+export const admin = (h: Harness, username = 'site_admin') => staff(h, username, 'admin');
+export const moderator = (h: Harness, username = 'site_mod') => staff(h, username, 'moderator');
 
 /** A real PNG generated in memory (so uploads go through the actual decoder). */
 export async function pngBuffer(width = 300, height = 300): Promise<Buffer> {

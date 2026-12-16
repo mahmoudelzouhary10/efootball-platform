@@ -105,7 +105,11 @@ export const authTokens = pgTable(
 
 // ── access ──────────────────────────────────────────────────────────────────
 
-export const PLATFORM_ROLES = ['admin', 'moderator'] as const;
+/**
+ * `owner`: exactly one, created by the server CLI, never granted or revoked through the API.
+ * `moderator` is the stored value of the role shown as "Platform reviewer".
+ */
+export const PLATFORM_ROLES = ['owner', 'admin', 'moderator'] as const;
 export type PlatformRole = (typeof PLATFORM_ROLES)[number];
 
 export const userRoles = pgTable(
@@ -120,7 +124,11 @@ export const userRoles = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.role] }),
-    check('ck_user_roles_role', sql`${t.role} IN ('admin', 'moderator')`),
+    check('ck_user_roles_role', sql`${t.role} IN ('owner', 'admin', 'moderator')`),
+    // At most one owner, enforced by the database.
+    uniqueIndex('uq_user_roles_single_owner')
+      .on(t.role)
+      .where(sql`${t.role} = 'owner'`),
   ],
 );
 
