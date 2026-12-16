@@ -26,11 +26,11 @@ Each decision has a written reason and can be appealed once. Someone other than 
 
 ## What the tiers mean
 
-| Tier | How | What it adds |
-| --- | --- | --- |
-| Community | Accept this policy with two-step verification on | Community competitions (Phase 03) |
-| Verified | Application and manual review. Needs a verified Game ID, MFA, this policy, a clean 12-month record, 30 days of account age and demonstrated experience. The owner may waive the last two, with a written reason. | Rated competitions, public listing (Phase 03) |
-| Official | Appointed by the owner only | Official platform competitions (Phase 03) |
+| Tier      | How                                                                                                                                                                                                              | What it adds                                  |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Community | Accept this policy with two-step verification on                                                                                                                                                                 | Community competitions (Phase 03)             |
+| Verified  | Application and manual review. Needs a verified Game ID, MFA, this policy, a clean 12-month record, 30 days of account age and demonstrated experience. The owner may waive the last two, with a written reason. | Rated competitions, public listing (Phase 03) |
+| Official  | Appointed by the owner only                                                                                                                                                                                      | Official platform competitions (Phase 03)     |
 
 - No tier grants any platform administration permission.
 - Verification is free and never automatic.
