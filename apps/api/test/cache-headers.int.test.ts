@@ -17,15 +17,16 @@ beforeEach(async () => {
 describe('Cache-Control on API responses', () => {
   it('is no-store for authenticated, public and error responses', async () => {
     const p = await player(h, 'cache_check');
-    for (const res of [
+    const responses = [
       await h.http.get(`${API}/auth/me`).set('Cookie', p.cookie),
       await h.http.get(`${API}/me/game-id`).set('Cookie', p.cookie),
       await h.http.get(`${API}/clans`),
       await h.http.get(`${API}/auth/me`),
       await h.http.post(`${API}/auth/login`).send({ identifier: 'x', password: 'wrong password' }),
-    ]) {
-      expect(res.headers['cache-control'], res.req.path).toBe('no-store');
-    }
+    ];
+    responses.forEach((res, i) =>
+      expect(res.headers['cache-control'], `response ${i}`).toBe('no-store'),
+    );
   });
 
   it('lets public media say it is cacheable, and nothing else', async () => {
