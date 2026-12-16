@@ -12,7 +12,17 @@
 
 Every open decision below, sorted into three groups. The detail for each one stays in Part 3.
 
-### A. Blocking: needed before Phase 01 starts (4)
+### Approved by the owner on 16 Dec 2026 (Phase 01 approval)
+
+| ID                | Decision as approved                                                                                                                   |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| O-4               | **Approved.** The revised, dependency-aware sequence (backlog §1).                                                                     |
+| O-45              | **Approved**, subject to a successful transactional test with our Postgres and Drizzle. The test passed (P01-03).                      |
+| O-111, O-40, O-11 | **Approved.** Governance Model A for the single-owner period: MFA for staff, owner role, step-up, reasons, 24-hour delay, break-glass. |
+| O-8               | **Approved.** The owner role in Phase 01; other roles and permissions added when their modules need them.                              |
+| Phase 01 scope    | **Approved:** all 13 tasks. Done; see `tracker.md`.                                                                                    |
+
+### A. Blocking: needed before Phase 01 starts (4) — all approved above
 
 | ID                      | Question                                                                                  | Recommendation                                                                         | If not approved                                                                                                                    |
 | ----------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
