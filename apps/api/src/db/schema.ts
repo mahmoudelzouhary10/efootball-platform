@@ -144,6 +144,23 @@ export const auditLogs = pgTable(
   ],
 );
 
+// ── mail ────────────────────────────────────────────────────────────────────
+
+/**
+ * One row per email the provider accepted, keyed by the job that sent it. Makes the email job
+ * idempotent: a retried or duplicated job finds its row and does not send again.
+ */
+export const emailDeliveries = pgTable(
+  'email_deliveries',
+  {
+    jobId: text('job_id').primaryKey(),
+    kind: text('kind').notNull(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('ix_email_deliveries_user').on(t.userId, t.sentAt.desc())],
+);
+
 // ── media ───────────────────────────────────────────────────────────────────
 
 export const MEDIA_KINDS = ['clan_logo', 'avatar'] as const;

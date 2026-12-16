@@ -49,6 +49,7 @@ describe('registration', () => {
     expect(raw).toMatch(/SameSite=Lax/i);
     expect(raw).toMatch(/Path=\//);
 
+    await h.drainJobs();
     expect(h.mailer.lastTo(validUser.email)?.text).toContain('/verify-email?token=');
 
     const [row] = await h.db.select().from(users);
@@ -296,6 +297,7 @@ describe('password reset', () => {
       .post(`${API}/auth/password-reset/request`)
       .send({ email: 'ghost@example.com' });
     expect(res.status).toBe(202);
+    await h.drainJobs();
     expect(h.mailer.sent).toHaveLength(0);
   });
 
@@ -303,7 +305,7 @@ describe('password reset', () => {
     const cookie = await registerAndGetCookie();
     h.mailer.clear();
     await h.http.post(`${API}/auth/password-reset/request`).send({ email: validUser.email });
-    const token = await tokenFromMail(h, validUser.email);
+    const token = await tokenFromMail(h, validUser.email, '/reset-password');
     const newPassword = 'a brand new passphrase';
 
     const res = await h.http
@@ -332,7 +334,7 @@ describe('password reset', () => {
     await register();
     h.mailer.clear();
     await h.http.post(`${API}/auth/password-reset/request`).send({ email: validUser.email });
-    const token = await tokenFromMail(h, validUser.email);
+    const token = await tokenFromMail(h, validUser.email, '/reset-password');
     h.clock.advance(PASSWORD_RESET_TTL_MS + 1_000);
     const res = await h.http
       .post(`${API}/auth/password-reset/confirm`)
@@ -344,7 +346,7 @@ describe('password reset', () => {
     await register();
     h.mailer.clear();
     await h.http.post(`${API}/auth/password-reset/request`).send({ email: validUser.email });
-    const token = await tokenFromMail(h, validUser.email);
+    const token = await tokenFromMail(h, validUser.email, '/reset-password');
     const weak = await h.http
       .post(`${API}/auth/password-reset/confirm`)
       .send({ token, password: 'password123' });

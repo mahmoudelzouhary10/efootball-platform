@@ -92,7 +92,7 @@ export async function createHarness(): Promise<Harness> {
     async reset() {
       logLines.length = 0;
       await db.execute(
-        sql`TRUNCATE users, sessions, auth_tokens, user_roles, audit_logs, media, player_profiles, clans, clan_applications, clan_memberships, clan_invitations, clan_join_requests RESTART IDENTITY CASCADE`,
+        sql`TRUNCATE users, email_deliveries, sessions, auth_tokens, user_roles, audit_logs, media, player_profiles, clans, clan_applications, clan_memberships, clan_invitations, clan_join_requests RESTART IDENTITY CASCADE`,
       );
       await jobs.deleteAllJobs();
       await redis.flushdb();
@@ -109,9 +109,15 @@ export async function createHarness(): Promise<Harness> {
  * Extracts the `token` query parameter from the last email sent to an address.
  * Runs queued jobs first: emails are sent by a background job, not by the request.
  */
-export async function tokenFromMail(h: Harness, to: string): Promise<string> {
+export async function tokenFromMail(
+  h: Harness,
+  to: string,
+  path?: '/verify-email' | '/reset-password',
+): Promise<string> {
   await h.drainJobs();
-  const msg = h.mailer.lastTo(to);
+  const msg = [...h.mailer.sent]
+    .reverse()
+    .find((m) => m.to.toLowerCase() === to.toLowerCase() && (!path || m.text.includes(`${path}?`)));
   if (!msg) throw new Error(`No email sent to ${to}`);
   const match = /token=([A-Za-z0-9_-]+)/.exec(msg.text);
   if (!match?.[1]) throw new Error('No token in email');

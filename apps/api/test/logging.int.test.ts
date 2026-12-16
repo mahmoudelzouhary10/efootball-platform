@@ -65,7 +65,7 @@ describe('S24 — no secrets in logs', () => {
     await h.http.post(`${API}/auth/login`).send({ identifier: 'log_check', password });
 
     await h.http.post(`${API}/auth/password-reset/request`).send({ email });
-    const resetToken = await tokenFromMail(h, email);
+    const resetToken = await tokenFromMail(h, email, '/reset-password');
     secrets.push(resetToken);
     await h.http
       .post(`${API}/auth/password-reset/confirm`)
