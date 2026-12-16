@@ -10,6 +10,12 @@ export const TEST_ENV = {
   MAIL_TRANSPORT: 'log',
   HIBP_ENABLED: 'false',
   MEDIA_DIR: '/tmp/efp-test-media',
+  // Everything is logged (to memory) so tests can prove secrets never reach the logs.
+  LOG_LEVEL: 'debug',
+  LOG_PRETTY: 'false',
+  // Tests run queued jobs explicitly with harness.drainJobs().
+  JOBS_WORKERS: 'false',
+  MFA_ENCRYPTION_KEY: Buffer.alloc(32, 42).toString('base64'),
 } as const;
 
 export function applyTestEnv(): void {

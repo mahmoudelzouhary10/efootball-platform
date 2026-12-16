@@ -68,7 +68,9 @@ export default async function ClanPage({ params }: Params) {
           <Crest logoUrl={clan.logoUrl} tag={clan.tag} name={clan.name} size="xl" priority />
           <div className="min-w-0 flex-1">
             <ClanTag tag={clan.tag} className="text-base" />
-            <h1 className="mt-1 text-3xl font-bold sm:text-5xl">{clan.name}</h1>
+            <h1 className="mt-1 text-3xl font-bold sm:text-5xl">
+              <bdi>{clan.name}</bdi>
+            </h1>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-ink-muted md:justify-start">
               <span className="flex items-center gap-1.5">
                 <Users className="size-4" aria-hidden />
@@ -105,7 +107,9 @@ export default async function ClanPage({ params }: Params) {
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
         <Card className="self-start">
           <h2 className="mb-3 text-sm font-semibold text-ink-muted">{t('about')}</h2>
-          <p className="whitespace-pre-line leading-relaxed">{clan.description}</p>
+          <p dir="auto" className="whitespace-pre-line leading-relaxed">
+            {clan.description}
+          </p>
         </Card>
 
         <Card>
@@ -123,7 +127,9 @@ export default async function ClanPage({ params }: Params) {
                   <Avatar url={m.avatarUrl} name={m.displayName} size="md" />
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-2 truncate font-medium">
-                      <span className="truncate">{m.displayName}</span>
+                      <span className="truncate">
+                        <bdi>{m.displayName}</bdi>
+                      </span>
                       <span
                         title={countryName(m.countryCode, locale)}
                         aria-label={countryName(m.countryCode, locale)}

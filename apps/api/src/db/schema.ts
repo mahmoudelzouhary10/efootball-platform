@@ -1,12 +1,15 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   check,
+  date,
   customType,
   index,
   integer,
   jsonb,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -69,6 +72,10 @@ export const sessions = pgTable(
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     ip: text('ip'),
     userAgent: text('user_agent'),
+    /** Set when the session was opened (or upgraded) with a second factor. Staff need it. */
+    mfaVerifiedAt: timestamp('mfa_verified_at', { withTimezone: true }),
+    /** Last fresh code entry, for step-up on sensitive actions (valid for a few minutes). */
+    stepUpAt: timestamp('step_up_at', { withTimezone: true }),
   },
   (t) => [
     uniqueIndex('uq_sessions_token_hash').on(t.tokenHash),
@@ -78,7 +85,12 @@ export const sessions = pgTable(
   ],
 );
 
-export const AUTH_TOKEN_PURPOSES = ['email_verification', 'password_reset'] as const;
+/** `mfa_challenge`: the second step of a sign-in, issued after a correct password. */
+export const AUTH_TOKEN_PURPOSES = [
+  'email_verification',
+  'password_reset',
+  'mfa_challenge',
+] as const;
 export type AuthTokenPurpose = (typeof AUTH_TOKEN_PURPOSES)[number];
 
 export const authTokens = pgTable(
@@ -97,13 +109,51 @@ export const authTokens = pgTable(
   (t) => [
     uniqueIndex('uq_auth_tokens_hash').on(t.tokenHash),
     index('ix_auth_tokens_user_purpose').on(t.userId, t.purpose),
-    check('ck_auth_tokens_purpose', sql`${t.purpose} IN ('email_verification', 'password_reset')`),
+    check(
+      'ck_auth_tokens_purpose',
+      sql`${t.purpose} IN ('email_verification', 'password_reset', 'mfa_challenge')`,
+    ),
   ],
+);
+
+/**
+ * Authenticator-app (TOTP) secret, encrypted with AES-256-GCM (MFA_ENCRYPTION_KEY, the user id
+ * as associated data). `confirmed_at` is null while enrolment waits for the first code.
+ * `last_used_step` blocks replay: a code is accepted only for a later time step.
+ */
+export const userMfa = pgTable('user_mfa', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  secretCiphertext: text('secret_ciphertext').notNull(),
+  confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+  lastUsedStep: bigint('last_used_step', { mode: 'number' }),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One-time recovery codes. Only a keyed one-way hash (HMAC-SHA256) is stored. */
+export const mfaRecoveryCodes = pgTable(
+  'mfa_recovery_codes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    codeHash: text('code_hash').notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('uq_mfa_recovery_code').on(t.userId, t.codeHash)],
 );
 
 // ── access ──────────────────────────────────────────────────────────────────
 
-export const PLATFORM_ROLES = ['admin', 'moderator'] as const;
+/**
+ * `owner`: exactly one, created by the server CLI, never granted or revoked through the API.
+ * `moderator` is the stored value of the role shown as "Platform reviewer".
+ */
+export const PLATFORM_ROLES = ['owner', 'admin', 'moderator'] as const;
 export type PlatformRole = (typeof PLATFORM_ROLES)[number];
 
 export const userRoles = pgTable(
@@ -118,30 +168,161 @@ export const userRoles = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.role] }),
-    check('ck_user_roles_role', sql`${t.role} IN ('admin', 'moderator')`),
+    check('ck_user_roles_role', sql`${t.role} IN ('owner', 'admin', 'moderator')`),
+    // At most one owner, enforced by the database.
+    uniqueIndex('uq_user_roles_single_owner')
+      .on(t.role)
+      .where(sql`${t.role} = 'owner'`),
+  ],
+);
+
+export const ROLE_CHANGE_STATUSES = ['pending', 'cancelled', 'applied'] as const;
+export type RoleChangeStatus = (typeof ROLE_CHANGE_STATUSES)[number];
+
+/**
+ * Delayed role grants (governance Model A): an admin appointment waits 24 hours, during which
+ * the owner is notified and can cancel it. The pending admin has no privilege until applied.
+ * Applying and cancelling both lock the row, so exactly one of them wins.
+ */
+export const pendingRoleChanges = pgTable(
+  'pending_role_changes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    targetUserId: uuid('target_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    role: text('role').$type<'admin'>().notNull(),
+    requestedBy: uuid('requested_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    reason: text('reason').notNull(),
+    status: text('status').$type<RoleChangeStatus>().notNull().default('pending'),
+    createdAt: createdAt(),
+    effectiveAt: timestamp('effective_at', { withTimezone: true }).notNull(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'restrict' }),
+    cancelReason: text('cancel_reason'),
+  },
+  (t) => [
+    check('ck_pending_role_change_role', sql`${t.role} IN ('admin')`),
+    check('ck_pending_role_change_status', sql`${t.status} IN ('pending', 'cancelled', 'applied')`),
+    check('ck_pending_role_change_delay', sql`${t.effectiveAt} > ${t.createdAt}`),
+    uniqueIndex('uq_pending_role_change_open')
+      .on(t.targetUserId, t.role)
+      .where(sql`${t.status} = 'pending'`),
+    index('ix_pending_role_change_due')
+      .on(t.effectiveAt)
+      .where(sql`${t.status} = 'pending'`),
+  ],
+);
+
+/**
+ * Break-glass recovery for the owner (O-107: the owner is never locked out). Only the SHA-256
+ * of the token is stored. Used only by the server CLI `owner:recover`; no HTTP route reads it.
+ * At most one live token: issuing a new one revokes the old.
+ */
+export const ownerRecoveryTokens = pgTable(
+  'owner_recovery_tokens',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    tokenHash: text('token_hash').notNull(),
+    createdAt: createdAt(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('uq_owner_recovery_token_hash').on(t.tokenHash),
+    uniqueIndex('uq_owner_recovery_live')
+      .on(t.userId)
+      .where(sql`${t.usedAt} IS NULL AND ${t.revokedAt} IS NULL`),
   ],
 );
 
 // ── platform ────────────────────────────────────────────────────────────────
 
+/**
+ * Append-only, hash-chained audit trail (migration 0003).
+ *
+ * `seq`, `prev_hash` and `hash` are set by the `audit_logs_chain` trigger, never by the app:
+ * each row's hash covers its content and the previous row's hash, in `seq` order. Triggers
+ * reject UPDATE, DELETE and TRUNCATE. See docs/operations/audit-log.md for what this does and
+ * does not protect against.
+ */
 export const auditLogs = pgTable(
   'audit_logs',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    /** Null for system actions (jobs) or when the actor account was deleted. */
-    actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+    /**
+     * Null for system actions (jobs, CLI). Accounts are anonymized, never deleted, so this
+     * reference never changes after the row is written.
+     */
+    actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'restrict' }),
     action: text('action').notNull(),
     targetType: text('target_type').notNull(),
     targetId: text('target_id').notNull(),
     metadata: jsonb('metadata').$type<Record<string, unknown>>(),
     ip: text('ip'),
     createdAt: createdAt(),
+    seq: bigint('seq', { mode: 'number' }),
+    prevHash: text('prev_hash'),
+    hash: text('hash'),
   },
   (t) => [
     index('ix_audit_target').on(t.targetType, t.targetId),
     index('ix_audit_actor').on(t.actorUserId),
     index('ix_audit_created').on(t.createdAt.desc(), t.id.desc()),
+    uniqueIndex('uq_audit_seq').on(t.seq),
+    // Two rows can never claim the same predecessor: the chain cannot fork.
+    uniqueIndex('uq_audit_prev_hash').on(t.prevHash),
+    check(
+      'ck_audit_chained',
+      sql`${t.seq} IS NOT NULL AND ${t.prevHash} IS NOT NULL AND ${t.hash} IS NOT NULL`,
+    ),
   ],
+);
+
+/**
+ * One anchor per UTC day: the chain head emailed to the owner. The email is the copy outside the
+ * database; this row records that it was made and which job delivered it, for monitoring.
+ */
+export const auditAnchors = pgTable('audit_anchors', {
+  day: date('day', { mode: 'string' }).primaryKey(),
+  seq: bigint('seq', { mode: 'number' }).notNull(),
+  hash: text('hash').notNull(),
+  ownerUserId: uuid('owner_user_id').references(() => users.id, { onDelete: 'restrict' }),
+  emailJobId: text('email_job_id'),
+  createdAt: createdAt(),
+});
+
+/** The newest chain position. One row (id = 1), written only by the audit_logs_chain trigger. */
+export const auditChainHead = pgTable(
+  'audit_chain_head',
+  {
+    id: smallint('id').primaryKey(),
+    seq: bigint('seq', { mode: 'number' }).notNull(),
+    hash: text('hash').notNull(),
+  },
+  (t) => [check('ck_audit_chain_head_single', sql`${t.id} = 1`)],
+);
+
+// ── mail ────────────────────────────────────────────────────────────────────
+
+/**
+ * One row per email the provider accepted, keyed by the job that sent it. Makes the email job
+ * idempotent: a retried or duplicated job finds its row and does not send again.
+ */
+export const emailDeliveries = pgTable(
+  'email_deliveries',
+  {
+    jobId: text('job_id').primaryKey(),
+    kind: text('kind').notNull(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('ix_email_deliveries_user').on(t.userId, t.sentAt.desc())],
 );
 
 // ── media ───────────────────────────────────────────────────────────────────

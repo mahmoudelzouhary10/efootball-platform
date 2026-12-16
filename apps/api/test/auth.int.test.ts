@@ -49,6 +49,7 @@ describe('registration', () => {
     expect(raw).toMatch(/SameSite=Lax/i);
     expect(raw).toMatch(/Path=\//);
 
+    await h.drainJobs();
     expect(h.mailer.lastTo(validUser.email)?.text).toContain('/verify-email?token=');
 
     const [row] = await h.db.select().from(users);
@@ -256,7 +257,7 @@ describe('sessions', () => {
 describe('email verification', () => {
   it('verifies with the emailed token, once', async () => {
     const cookie = await registerAndGetCookie();
-    const token = tokenFromMail(h.mailer, validUser.email);
+    const token = await tokenFromMail(h, validUser.email);
 
     expect((await h.http.post(`${API}/auth/verify-email`).send({ token })).status).toBe(204);
     const me = await h.http.get(`${API}/auth/me`).set('Cookie', cookie);
@@ -269,7 +270,7 @@ describe('email verification', () => {
 
   it('rejects an expired token', async () => {
     await register();
-    const token = tokenFromMail(h.mailer, validUser.email);
+    const token = await tokenFromMail(h, validUser.email);
     h.clock.advance(EMAIL_VERIFICATION_TTL_MS + 1_000);
     const res = await h.http.post(`${API}/auth/verify-email`).send({ token });
     expect(res.body.code).toBe('TOKEN_INVALID');
@@ -277,11 +278,11 @@ describe('email verification', () => {
 
   it('resending invalidates the previous link', async () => {
     const cookie = await registerAndGetCookie();
-    const first = tokenFromMail(h.mailer, validUser.email);
+    const first = await tokenFromMail(h, validUser.email);
     expect(
       (await h.http.post(`${API}/auth/verify-email/resend`).set('Cookie', cookie)).status,
     ).toBe(202);
-    const second = tokenFromMail(h.mailer, validUser.email);
+    const second = await tokenFromMail(h, validUser.email);
     expect(second).not.toBe(first);
     expect((await h.http.post(`${API}/auth/verify-email`).send({ token: first })).status).toBe(400);
     expect((await h.http.post(`${API}/auth/verify-email`).send({ token: second })).status).toBe(
@@ -296,6 +297,7 @@ describe('password reset', () => {
       .post(`${API}/auth/password-reset/request`)
       .send({ email: 'ghost@example.com' });
     expect(res.status).toBe(202);
+    await h.drainJobs();
     expect(h.mailer.sent).toHaveLength(0);
   });
 
@@ -303,7 +305,7 @@ describe('password reset', () => {
     const cookie = await registerAndGetCookie();
     h.mailer.clear();
     await h.http.post(`${API}/auth/password-reset/request`).send({ email: validUser.email });
-    const token = tokenFromMail(h.mailer, validUser.email);
+    const token = await tokenFromMail(h, validUser.email, '/reset-password');
     const newPassword = 'a brand new passphrase';
 
     const res = await h.http
@@ -332,7 +334,7 @@ describe('password reset', () => {
     await register();
     h.mailer.clear();
     await h.http.post(`${API}/auth/password-reset/request`).send({ email: validUser.email });
-    const token = tokenFromMail(h.mailer, validUser.email);
+    const token = await tokenFromMail(h, validUser.email, '/reset-password');
     h.clock.advance(PASSWORD_RESET_TTL_MS + 1_000);
     const res = await h.http
       .post(`${API}/auth/password-reset/confirm`)
@@ -344,7 +346,7 @@ describe('password reset', () => {
     await register();
     h.mailer.clear();
     await h.http.post(`${API}/auth/password-reset/request`).send({ email: validUser.email });
-    const token = tokenFromMail(h.mailer, validUser.email);
+    const token = await tokenFromMail(h, validUser.email, '/reset-password');
     const weak = await h.http
       .post(`${API}/auth/password-reset/confirm`)
       .send({ token, password: 'password123' });

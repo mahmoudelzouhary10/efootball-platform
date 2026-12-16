@@ -19,12 +19,46 @@ const envSchema = z.object({
   HIBP_ENABLED: bool.default(false),
   /** Directory for uploaded images (LocalDiskStorage). Mount a persistent volume in production. */
   MEDIA_DIR: z.string().default('var/media'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  /** Development only: human-readable logs through pino-pretty. */
+  LOG_PRETTY: bool.default(true),
+  /** Run background job workers in this process (the API). Off for CLI tools and tests. */
+  JOBS_WORKERS: bool.default(true),
+  JOBS_SCHEMA: z
+    .string()
+    .regex(/^[a-z_][a-z0-9_]*$/)
+    .default('pgboss'),
+  JOBS_POLL_SECONDS: z.coerce.number().min(0.5).max(60).default(2),
+  /**
+   * 32 random bytes, base64. Encrypts authenticator secrets and keys recovery-code hashes.
+   * Generate: openssl rand -base64 32. Required in production. Losing it means every user
+   * must set up two-step verification again (the owner through owner:recover).
+   */
+  MFA_ENCRYPTION_KEY: z.string().optional(),
 });
 
-export type AppConfig = z.infer<typeof envSchema> & {
+export type AppConfig = Omit<z.infer<typeof envSchema>, 'MFA_ENCRYPTION_KEY'> & {
   /** Every origin allowed to send state-changing requests. */
   allowedOrigins: string[];
+  MFA_ENCRYPTION_KEY: string;
+  /** True when the development fallback key is in use (never in production). */
+  mfaKeyIsDevFallback: boolean;
 };
+
+/**
+ * Hosts that count as "this machine". Development and test modes are allowed only there, so a
+ * deployment that forgets NODE_ENV=production cannot run with development defaults (public
+ * MFA key, log mailer, insecure cookies) on a public address.
+ */
+const LOCAL_HOST =
+  /^(localhost|127\.0\.0\.1|\[::1\]|[a-z0-9-]+\.localhost|[a-z0-9.-]+\.test|host\.docker\.internal|api|web)$/i;
+
+export function isLocalUrl(url: string): boolean {
+  return LOCAL_HOST.test(new URL(url).hostname);
+}
+
+/** Development only. Publicly known, so never accepted in production. */
+const DEV_MFA_KEY = Buffer.from('efp-development-only-mfa-key-32b').toString('base64');
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
 
@@ -36,7 +70,22 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new Error(`Invalid environment configuration:\n${issues}`);
   }
   const cfg = parsed.data;
+  if (cfg.NODE_ENV !== 'production') {
+    const remote = [cfg.APP_PUBLIC_URL, cfg.WEB_ORIGIN].filter((u) => !isLocalUrl(u));
+    if (remote.length) {
+      throw new Error(
+        `NODE_ENV=${cfg.NODE_ENV} is only allowed on this machine, but ${remote.join(', ')} is not local. Set NODE_ENV=production for any deployment.`,
+      );
+    }
+  }
+  // An empty value (as in .env.example) counts as unset.
+  const mfaKey =
+    cfg.MFA_ENCRYPTION_KEY || (cfg.NODE_ENV === 'production' ? undefined : DEV_MFA_KEY);
+  if (!mfaKey || Buffer.from(mfaKey, 'base64').length !== 32) {
+    throw new Error('MFA_ENCRYPTION_KEY must be 32 random bytes, base64 (openssl rand -base64 32)');
+  }
   if (cfg.NODE_ENV === 'production') {
+    if (mfaKey === DEV_MFA_KEY) throw new Error('MFA_ENCRYPTION_KEY must be set in production');
     if (!cfg.COOKIE_SECURE) throw new Error('COOKIE_SECURE must be true in production');
     if (cfg.MAIL_TRANSPORT !== 'smtp') throw new Error('MAIL_TRANSPORT must be smtp in production');
   }
@@ -46,5 +95,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   if (cfg.MAIL_TRANSPORT === 'smtp' && !cfg.SMTP_URL) {
     throw new Error('SMTP_URL is required when MAIL_TRANSPORT=smtp');
   }
-  return { ...cfg, allowedOrigins: [new URL(cfg.WEB_ORIGIN).origin] };
+  return {
+    ...cfg,
+    allowedOrigins: [new URL(cfg.WEB_ORIGIN).origin],
+    MFA_ENCRYPTION_KEY: mfaKey,
+    mfaKeyIsDevFallback: mfaKey === DEV_MFA_KEY,
+  };
 }

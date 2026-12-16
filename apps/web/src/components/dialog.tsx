@@ -39,7 +39,11 @@ export function ConfirmDialog({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (open && !el.open) el.showModal();
+    if (open && !el.open) {
+      el.showModal();
+      // When the dialog asks for input (a code, a reason), start there rather than on Close.
+      el.querySelector<HTMLElement>('input, textarea, select')?.focus();
+    }
     if (!open && el.open) el.close();
   }, [open]);
 

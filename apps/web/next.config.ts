@@ -25,6 +25,14 @@ const config: NextConfig = {
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${API_INTERNAL_URL}/api/:path*` }];
   },
+  // English-only (O-101): the old Arabic-first and /en URLs move permanently to the same page.
+  // The query string (e.g. ?token= on email links) is kept.
+  async redirects() {
+    return ['ar', 'en'].flatMap((prefix) => [
+      { source: `/${prefix}`, destination: '/', permanent: true },
+      { source: `/${prefix}/:path*`, destination: '/:path*', permanent: true },
+    ]);
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

@@ -10,6 +10,7 @@ import { notFound } from 'next/navigation';
 import { ClanTag, Crest } from '@/components/identity';
 import { buttonClass, Chip, cx, EmptyState, PageContainer, SectionHeader } from '@/components/ui';
 import { Link } from '@/i18n/routing';
+import { isMfaCode, MfaGate } from '@/components/admin/mfa-gate';
 import { getCurrentUser, isStaff, serverGet } from '@/lib/session';
 
 const STATUS_TONE = {
@@ -44,6 +45,7 @@ export default async function ApplicationsQueuePage({
   const res = await serverGet<Page<AdminClanApplicationResponse>>(
     `/admin/clan-applications?status=${status}&limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
   );
+  if (!res.ok && isMfaCode(res.code)) return <MfaGate code={res.code} />;
   if (!res.ok) notFound();
   const [t, tStatus, tClans, format] = await Promise.all([
     getTranslations('admin'),
@@ -96,7 +98,7 @@ export default async function ApplicationsQueuePage({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="truncate font-display text-lg font-semibold group-hover:text-accent">
-                      {app.name}
+                      <bdi>{app.name}</bdi>
                     </p>
                     <ClanTag tag={app.tag} className="text-xs" />
                   </div>

@@ -1,17 +1,18 @@
 import { createNavigation } from 'next-intl/navigation';
 import { defineRouting } from 'next-intl/routing';
 
+/**
+ * English-only interface (O-101), stage 1 of the migration: one locale and no locale in URLs.
+ * next-intl stays until stage 2 (O-102) removes it with the design rollout. Old /ar and /en
+ * URLs redirect permanently (next.config.ts).
+ */
 export const routing = defineRouting({
-  locales: ['ar', 'en'],
-  defaultLocale: 'ar',
-  // Arabic URLs have no prefix (/login); English is /en/login.
-  localePrefix: 'as-needed',
-  // Arabic unless the user picks English (remembered in the NEXT_LOCALE cookie); browser language is ignored.
+  locales: ['en'],
+  defaultLocale: 'en',
+  localePrefix: 'never',
   localeDetection: false,
 });
 
 export type Locale = (typeof routing.locales)[number];
-
-export const directionOf = (locale: Locale): 'rtl' | 'ltr' => (locale === 'ar' ? 'rtl' : 'ltr');
 
 export const { Link, redirect, usePathname, useRouter } = createNavigation(routing);

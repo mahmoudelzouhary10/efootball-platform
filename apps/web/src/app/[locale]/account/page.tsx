@@ -1,7 +1,15 @@
+import {
+  ROLE_LABELS,
+  type MfaStatusResponse,
+  type PlatformRoleName,
+  type SessionsResponse,
+} from '@efp/contracts';
 import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
 import { Card } from '@/components/ui';
 import { redirect } from '@/i18n/routing';
-import { getCurrentUser } from '@/lib/session';
+import { getCurrentUser, serverGetOr404 } from '@/lib/session';
+import { SessionList } from './session-list';
+import { TwoStepSection } from './two-step';
 import { ChangePasswordForm, ResendVerification, SessionActions } from './account-actions';
 
 export async function generateMetadata() {
@@ -15,7 +23,14 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
   const user = await getCurrentUser();
   if (!user) return redirect({ href: '/login', locale });
 
-  const [t, format] = await Promise.all([getTranslations('account'), getFormatter()]);
+  const [t, tSecurity, tSessions, format, mfa, sessions] = await Promise.all([
+    getTranslations('account'),
+    getTranslations('security'),
+    getTranslations('sessionsList'),
+    getFormatter(),
+    serverGetOr404<MfaStatusResponse>('/auth/mfa'),
+    serverGetOr404<SessionsResponse>('/auth/sessions'),
+  ]);
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-10">
@@ -53,10 +68,19 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
           {user.roles.length > 0 && (
             <div>
               <dt className="text-xs text-ink-muted">{t('roles')}</dt>
-              <dd className="mt-1">{user.roles.join('، ')}</dd>
+              <dd className="mt-1">
+                {user.roles.map((r) => ROLE_LABELS[r as PlatformRoleName] ?? r).join(', ')}
+              </dd>
             </div>
           )}
         </dl>
+      </Card>
+
+      <Card>
+        <h2 className="mb-4 text-lg font-bold" id="two-step">
+          {tSecurity('title')}
+        </h2>
+        <TwoStepSection status={mfa} />
       </Card>
 
       <Card>
@@ -65,8 +89,11 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
       </Card>
 
       <Card>
-        <h2 className="mb-4 text-lg font-bold">{t('sessions')}</h2>
-        <SessionActions />
+        <h2 className="mb-4 text-lg font-bold">{tSessions('title')}</h2>
+        <SessionList items={sessions.items} />
+        <div className="mt-4 border-t border-line pt-4">
+          <SessionActions />
+        </div>
       </Card>
     </div>
   );

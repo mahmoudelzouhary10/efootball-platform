@@ -64,6 +64,19 @@ or every user would share the Next server's IP.
 - Images are decoded and re-encoded server-side (512×512 WebP, metadata stripped, SVG refused) and stored
   through a `Storage` port; Phase 2 ships the local-disk driver.
 
+## Phase 01 changes (foundation and security)
+
+- **English-only interface (O-101).** One locale, no locale in URLs, `/ar` and `/en` redirect permanently (308). User content in any language is isolated with `<bdi>`, `dir="auto"` and FSI/PDI marks (`apps/web/src/lib/bidi.ts`). next-intl stays until stage 2.
+- **Logging.** nestjs-pino, JSON lines, a request id per request (`X-Request-Id`). Redaction by sensitive key at any depth and by `key=value` pairs in text (`common/logging/redact.ts`).
+- **Background jobs (O-45).** pg-boss inside Postgres, schema `pgboss`. Jobs are enqueued in the transaction that causes them (`JobsService.enqueue(def, data, { tx })`), delivered at least once, handled idempotently. Workers run in the API process (`JOBS_WORKERS`). Queues and policies: `modules/jobs/job-definitions.ts`.
+- **Email** goes through the `email.send` job. Link tokens are created by the worker; `email_deliveries` makes delivery idempotent.
+- **Audit log** is append-only and hash-chained by a database trigger (migration 0003). See `operations/audit-log.md`.
+- **Roles (O-8, O-11).** `owner` (one, CLI only), `admin`, `moderator` (shown as Platform reviewer). Admin management is owner-only.
+- **Governance Model A (O-111).** Admin appointments wait 24 hours (`pending_role_changes`, a delayed job plus an hourly sweep). Reasons are required for role changes. Break-glass recovery is CLI-only (`operations/owner-recovery.md`).
+- **MFA (O-40).** TOTP with encrypted secrets (`MFA_ENCRYPTION_KEY`), replay protection, recovery codes as keyed hashes. Sign-in with MFA is two requests: password → challenge, code → session. Staff routes require an MFA session; `@RequireStepUp()` routes require a code from the last 5 minutes.
+- **Least-privilege database role** for the running API: `scripts/db-app-role.sql`.
+- **Migrations 0002–0007.** See `operations/database-migrations.md`.
+
 ## Outstanding (tracked, not done)
 
 | Item                                    | Origin                | Status                                                                                                                                                                 |

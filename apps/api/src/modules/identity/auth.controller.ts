@@ -1,8 +1,11 @@
-import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
 import {
   ChangePasswordInput,
   changePasswordSchema,
+  LoginChallengeResponse,
   LoginInput,
+  LoginMfaInput,
+  loginMfaSchema,
   loginSchema,
   MeResponse,
   RegisterInput,
@@ -11,6 +14,7 @@ import {
   requestPasswordResetSchema,
   ResetPasswordInput,
   resetPasswordSchema,
+  SessionsResponse,
   VerifyEmailInput,
   verifyEmailSchema,
 } from '@efp/contracts';
@@ -19,7 +23,9 @@ import { requestMeta } from '../../common/http/request-meta';
 import { ZodPipe } from '../../common/validation/zod-body.pipe';
 import { CurrentAuth, Public } from './auth.decorators';
 import { AuthService } from './auth.service';
+import { AppError } from '../../common/errors/app-error';
 import { SessionCookie } from './session-cookie';
+import { SessionService } from './session.service';
 import type { AuthContext } from './session.service';
 
 @Controller('auth')
@@ -27,7 +33,20 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly cookie: SessionCookie,
+    private readonly sessions: SessionService,
   ) {}
+
+  @Get('sessions')
+  async listSessions(@CurrentAuth() auth: AuthContext): Promise<SessionsResponse> {
+    return { items: await this.sessions.listForUser(auth.userId, auth.sessionId) };
+  }
+
+  /** Signs out one device. Signing out this device is POST /auth/logout. */
+  @Post('sessions/:id/revoke')
+  @HttpCode(204)
+  async revokeSession(@CurrentAuth() auth: AuthContext, @Param('id') id: string): Promise<void> {
+    if (!(await this.sessions.revokeOwn(auth.userId, id))) throw AppError.notFound();
+  }
 
   @Public()
   @Post('register')
@@ -49,8 +68,23 @@ export class AuthController {
     @Body(new ZodPipe(loginSchema)) body: LoginInput,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
+  ): Promise<MeResponse | LoginChallengeResponse> {
+    const result = await this.auth.login(body, requestMeta(req));
+    // Two-step verification on: no session yet, the client asks for the code.
+    if (result.kind === 'challenge') return result.challenge;
+    this.cookie.set(res, result.session.token, result.session.absoluteExpiresAt);
+    return this.auth.meByToken(result.session.token);
+  }
+
+  @Public()
+  @Post('login/mfa')
+  @HttpCode(200)
+  async loginMfa(
+    @Body(new ZodPipe(loginMfaSchema)) body: LoginMfaInput,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<MeResponse> {
-    const session = await this.auth.login(body, requestMeta(req));
+    const session = await this.auth.loginWithCode(body, requestMeta(req));
     this.cookie.set(res, session.token, session.absoluteExpiresAt);
     return this.auth.meByToken(session.token);
   }

@@ -7,6 +7,7 @@ import { Link, redirect } from '@/i18n/routing';
 import { getCurrentUser, serverGet } from '@/lib/session';
 import { ResendVerification } from '../account/account-actions';
 import { ApplicationActions, InvitationActions, JoinRequestActions } from './dashboard-actions';
+import { isolate } from '@/lib/bidi';
 
 export async function generateMetadata() {
   const t = await getTranslations('dashboard');
@@ -35,7 +36,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ loca
   return (
     <PageContainer>
       <h1 className="text-3xl font-bold sm:text-4xl">
-        {t('greeting', { name: profile?.displayName ?? user.username })}
+        {t('greeting', { name: isolate(profile?.displayName ?? user.username) })}
       </h1>
 
       <div className="mt-6 flex flex-col gap-4">
@@ -52,7 +53,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ loca
                 <Avatar url={profile.avatarUrl} name={profile.displayName} size="lg" />
                 <div className="min-w-0">
                   <p className="truncate font-display text-xl font-semibold">
-                    {profile.displayName}
+                    <bdi>{profile.displayName}</bdi>
                   </p>
                   <p className="text-sm text-ink-muted" dir="ltr">
                     @{profile.username}
@@ -113,7 +114,9 @@ export default async function DashboardPage({ params }: { params: Promise<{ loca
                 size="lg"
               />
               <div className="min-w-0 flex-1">
-                <p className="font-display text-2xl font-semibold">{myClan.membership.clan.name}</p>
+                <p className="font-display text-2xl font-semibold">
+                  <bdi>{myClan.membership.clan.name}</bdi>
+                </p>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
                   <ClanTag tag={myClan.membership.clan.tag} className="text-sm" />
                   <RoleBadge role={myClan.membership.role} />
@@ -154,7 +157,9 @@ export default async function DashboardPage({ params }: { params: Promise<{ loca
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-semibold">{myClan.application.name}</p>
+                          <p className="font-semibold">
+                            <bdi>{myClan.application.name}</bdi>
+                          </p>
                           <Chip tone={myClan.application.status === 'pending' ? 'amber' : 'red'}>
                             {tStatus(myClan.application.status)}
                           </Chip>
@@ -166,7 +171,9 @@ export default async function DashboardPage({ params }: { params: Promise<{ loca
                         </p>
                         {myClan.application.rejectionReason && (
                           <p className="mt-1 text-sm">
-                            {t('rejectionReason', { reason: myClan.application.rejectionReason })}
+                            {t('rejectionReason', {
+                              reason: isolate(myClan.application.rejectionReason),
+                            })}
                           </p>
                         )}
                         <p className="mt-1 text-xs text-ink-faint">
@@ -201,10 +208,10 @@ export default async function DashboardPage({ params }: { params: Promise<{ loca
                               href={`/clans/${inv.clan.tag}`}
                               className="font-semibold hover:text-accent"
                             >
-                              {inv.clan.name}
+                              <bdi>{inv.clan.name}</bdi>
                             </Link>
                             <p className="text-xs text-ink-muted">
-                              {t('invitedBy', { name: inv.invitedBy.displayName })}
+                              {t('invitedBy', { name: isolate(inv.invitedBy.displayName) })}
                             </p>
                             <p className="text-xs text-ink-faint">
                               {t('expires', { date: date(inv.expiresAt) })}
@@ -237,7 +244,9 @@ export default async function DashboardPage({ params }: { params: Promise<{ loca
                             size="sm"
                           />
                           <div className="min-w-0">
-                            <p className="font-semibold">{req.clan.name}</p>
+                            <p className="font-semibold">
+                              <bdi>{req.clan.name}</bdi>
+                            </p>
                             <p className="flex items-center gap-1 text-xs text-ink-muted">
                               <Clock3 className="size-3.5" aria-hidden />
                               {t('requestedOn', { date: date(req.createdAt) })}

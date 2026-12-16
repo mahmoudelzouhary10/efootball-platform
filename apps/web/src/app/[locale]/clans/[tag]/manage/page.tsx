@@ -75,7 +75,7 @@ export default async function ManageClanPage({ params, searchParams }: Props) {
           <p className="text-sm text-ink-muted">{t('title')}</p>
           <h1 className="truncate text-2xl font-bold sm:text-3xl">
             <Link href={`/clans/${clan.tag}`} className="hover:text-accent">
-              {clan.name}
+              <bdi>{clan.name}</bdi>
             </Link>
           </h1>
           <ClanTag tag={clan.tag} className="text-xs" />
@@ -135,7 +135,9 @@ export default async function ManageClanPage({ params, searchParams }: Props) {
                       <Avatar url={m.avatarUrl} name={m.displayName} size="md" />
                       <div className="min-w-0 flex-1">
                         <p className="flex items-center gap-2 font-medium">
-                          <span className="truncate">{m.displayName}</span>
+                          <span className="truncate">
+                            <bdi>{m.displayName}</bdi>
+                          </span>
                           <span aria-hidden>{flagEmoji(m.countryCode)}</span>
                         </p>
                         <p className="truncate text-xs text-ink-muted" dir="ltr">
@@ -223,7 +225,9 @@ export default async function ManageClanPage({ params, searchParams }: Props) {
                   <li key={inv.id} className="flex flex-wrap items-center gap-3 px-2 py-3">
                     <Avatar url={inv.player.avatarUrl} name={inv.player.displayName} size="md" />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">{inv.player.displayName}</p>
+                      <p className="truncate font-medium">
+                        <bdi>{inv.player.displayName}</bdi>
+                      </p>
                       <p className="text-xs text-ink-muted">
                         {t('expires', { date: date(inv.expiresAt) })}
                       </p>

@@ -15,10 +15,14 @@ export function ClanCard({ clan }: { clan: ClanCardResponse }) {
       <Crest logoUrl={clan.logoUrl} tag={clan.tag} name={clan.name} size="md" />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="truncate text-lg font-semibold group-hover:text-accent">{clan.name}</h2>
+          <h2 className="truncate text-lg font-semibold group-hover:text-accent">
+            <bdi>{clan.name}</bdi>
+          </h2>
           <ClanTag tag={clan.tag} className="shrink-0 text-xs" />
         </div>
-        <p className="mt-1 line-clamp-2 text-sm text-ink-muted">{clan.description}</p>
+        <p dir="auto" className="mt-1 line-clamp-2 text-sm text-ink-muted">
+          {clan.description}
+        </p>
         <p className="mt-3 flex items-center gap-1.5 text-xs text-ink-faint">
           <Users className="size-3.5" aria-hidden />
           {t('members', { count: clan.memberCount })}

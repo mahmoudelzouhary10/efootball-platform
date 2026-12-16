@@ -82,5 +82,7 @@ export interface MeResponse {
   username: string;
   emailVerified: boolean;
   roles: string[];
+  /** Two-step verification is on for this account. */
+  mfaEnabled: boolean;
   createdAt: string;
 }

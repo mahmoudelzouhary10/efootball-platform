@@ -8,6 +8,7 @@ import { Button, TextArea } from '@/components/ui';
 import { apiPost } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { useErrorText } from '@/lib/use-error-text';
+import { isolate } from '@/lib/bidi';
 
 export function ReviewActions({ applicationId, name }: { applicationId: string; name: string }) {
   const t = useTranslations('admin');
@@ -34,7 +35,7 @@ export function ReviewActions({ applicationId, name }: { applicationId: string; 
 
       <ConfirmDialog
         open={dialog === 'approve'}
-        title={t('approveTitle', { name })}
+        title={t('approveTitle', { name: isolate(name) })}
         body={t('approveBody')}
         confirmLabel={t('approve')}
         loading={pending === 'approve'}

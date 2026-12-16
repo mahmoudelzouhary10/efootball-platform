@@ -14,7 +14,10 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node dist/db/migrate.js",
     "db:migrate:dev": "tsx src/db/migrate.ts",
-    "role:grant": "node dist/cli/grant-role.js"
+    "role:grant": "node dist/cli/grant-role.js",
+    "audit:verify": "node dist/cli/audit-verify.js",
+    "owner:bootstrap": "node dist/cli/owner-bootstrap.js",
+    "owner:recover": "node dist/cli/owner-recover.js"
   },
   "dependencies": {
     "@efp/contracts": "workspace:*",
@@ -27,8 +30,13 @@
     "express": "^5.2.1",
     "helmet": "^8.3.0",
     "ioredis": "^5.11.1",
+    "nestjs-pino": "5.3.2",
     "nodemailer": "^10.6.1",
+    "otplib": "13.6.0",
     "pg": "^8.23.1",
+    "pg-boss": "12.42.1",
+    "pino": "10.4.0",
+    "pino-http": "11.0.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "sharp": "^0.35.5",
@@ -47,6 +55,7 @@
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "drizzle-kit": "^0.31.11",
+    "pino-pretty": "13.2.0",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",
     "typescript": "~5.9.3",

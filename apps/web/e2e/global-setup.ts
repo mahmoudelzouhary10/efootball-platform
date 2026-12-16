@@ -11,6 +11,7 @@ export default async function globalSetup(): Promise<void> {
     );
   }
   rmSync(E2E.mailFile, { force: true });
+  rmSync(path.resolve(__dirname, '../.e2e-owner.json'), { force: true });
   const script = path.resolve(__dirname, 'reset-backends.cjs');
   execFileSync(process.execPath, [script], {
     cwd: path.resolve(__dirname, '../../api'),
