@@ -3,7 +3,7 @@ import { and, eq, isNull, ne } from 'drizzle-orm';
 import { Clock } from '../../common/clock';
 import type { RequestMeta } from '../../common/http/request-meta';
 import { DB, Database, DbExecutor } from '../../db/db.module';
-import { PlatformRole, sessions, userRoles, users } from '../../db/schema';
+import { PlatformRole, sessions, userMfa, userRoles, users } from '../../db/schema';
 import { generateToken, hashToken } from './crypto';
 import {
   SESSION_ABSOLUTE_TTL_MS,
@@ -19,6 +19,12 @@ export interface AuthContext {
   email: string;
   emailVerified: boolean;
   roles: PlatformRole[];
+  /** The account has confirmed two-step verification. */
+  mfaEnabled: boolean;
+  /** This session was opened or upgraded with a second factor. */
+  sessionMfaVerified: boolean;
+  /** Last fresh code entry in this session (step-up), or null. */
+  stepUpAt: Date | null;
 }
 
 @Injectable()
@@ -33,21 +39,28 @@ export class SessionService {
     userId: string,
     meta: RequestMeta,
     executor: DbExecutor = this.db,
-  ): Promise<{ token: string; absoluteExpiresAt: Date }> {
+    opts: { mfaVerified?: boolean } = {},
+  ): Promise<{ token: string; absoluteExpiresAt: Date; sessionId: string }> {
     const token = generateToken();
     const now = this.clock.now();
     const absoluteExpiresAt = new Date(now.getTime() + SESSION_ABSOLUTE_TTL_MS);
-    await executor.insert(sessions).values({
-      userId,
-      tokenHash: hashToken(token),
-      createdAt: now,
-      lastSeenAt: now,
-      idleExpiresAt: minDate(new Date(now.getTime() + SESSION_IDLE_TTL_MS), absoluteExpiresAt),
-      absoluteExpiresAt,
-      ip: meta.ip,
-      userAgent: meta.userAgent,
-    });
-    return { token, absoluteExpiresAt };
+    const [row] = await executor
+      .insert(sessions)
+      .values({
+        userId,
+        tokenHash: hashToken(token),
+        createdAt: now,
+        lastSeenAt: now,
+        idleExpiresAt: minDate(new Date(now.getTime() + SESSION_IDLE_TTL_MS), absoluteExpiresAt),
+        absoluteExpiresAt,
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+        // A fresh sign-in with a code also counts as a step-up for the next few minutes.
+        mfaVerifiedAt: opts.mfaVerified ? now : null,
+        stepUpAt: opts.mfaVerified ? now : null,
+      })
+      .returning({ id: sessions.id });
+    return { token, absoluteExpiresAt, sessionId: row!.id };
   }
 
   /**
@@ -68,9 +81,13 @@ export class SessionService {
         email: users.email,
         status: users.status,
         emailVerifiedAt: users.emailVerifiedAt,
+        mfaVerifiedAt: sessions.mfaVerifiedAt,
+        stepUpAt: sessions.stepUpAt,
+        mfaConfirmedAt: userMfa.confirmedAt,
       })
       .from(sessions)
       .innerJoin(users, eq(users.id, sessions.userId))
+      .leftJoin(userMfa, eq(userMfa.userId, sessions.userId))
       .where(eq(sessions.tokenHash, hashToken(token)))
       .limit(1);
 
@@ -102,7 +119,34 @@ export class SessionService {
       email: row.email,
       emailVerified: row.emailVerifiedAt !== null,
       roles: roles.map((r) => r.role),
+      mfaEnabled: row.mfaConfirmedAt !== null,
+      // Only a verification made under the current enrolment counts: after MFA is reset and set
+      // up again, older sessions must sign in again.
+      sessionMfaVerified:
+        row.mfaConfirmedAt !== null &&
+        row.mfaVerifiedAt !== null &&
+        row.mfaVerifiedAt >= row.mfaConfirmedAt,
+      stepUpAt:
+        row.mfaConfirmedAt !== null && row.stepUpAt !== null && row.stepUpAt >= row.mfaConfirmedAt
+          ? row.stepUpAt
+          : null,
     };
+  }
+
+  /** Marks a session as verified with a second factor (after enrolment or step-up). */
+  async markMfa(
+    sessionId: string,
+    fields: { verified?: boolean; stepUp?: boolean },
+    executor: DbExecutor = this.db,
+  ): Promise<void> {
+    const now = this.clock.now();
+    await executor
+      .update(sessions)
+      .set({
+        ...(fields.verified ? { mfaVerifiedAt: now } : {}),
+        ...(fields.stepUp ? { stepUpAt: now } : {}),
+      })
+      .where(eq(sessions.id, sessionId));
   }
 
   async revoke(sessionId: string): Promise<void> {

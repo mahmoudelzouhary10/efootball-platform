@@ -2,23 +2,28 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   ChangePasswordInput,
   ErrorCode,
+  LoginChallengeResponse,
   LoginInput,
+  LoginMfaInput,
   MeResponse,
   RegisterInput,
   ResetPasswordInput,
 } from '@efp/contracts';
-import { eq } from 'drizzle-orm';
+import { and, eq, gt, isNull } from 'drizzle-orm';
 import { Clock } from '../../common/clock';
 import { AppError } from '../../common/errors/app-error';
 import type { RequestMeta } from '../../common/http/request-meta';
 import { RateLimiter } from '../../common/rate-limit/rate-limiter.service';
 import { DB, Database, uniqueViolationConstraint } from '../../db/db.module';
-import { users } from '../../db/schema';
+import { authTokens, users } from '../../db/schema';
 import { AuditService } from '../audit/audit.service';
 import { Jobs } from '../jobs/job-definitions';
 import { JobsService } from '../jobs/jobs.service';
 import { AuthTokenService } from './auth-token.service';
-import { RateLimits } from './identity.constants';
+import { MfaService } from '../mfa/mfa.service';
+import { hashToken } from './crypto';
+import { MFA_CHALLENGE_TTL_MS, RateLimits } from './identity.constants';
+import { SignInNotifier } from './sign-in-notifier';
 import { PasswordService } from './password.service';
 import { AuthContext, SessionService } from './session.service';
 
@@ -26,6 +31,11 @@ export interface IssuedSession {
   token: string;
   absoluteExpiresAt: Date;
 }
+
+/** A sign-in either opens a session, or asks for the second factor first. */
+export type LoginResult =
+  | { kind: 'session'; session: IssuedSession }
+  | { kind: 'challenge'; challenge: LoginChallengeResponse };
 
 @Injectable()
 export class AuthService {
@@ -38,6 +48,8 @@ export class AuthService {
     private readonly rateLimiter: RateLimiter,
     private readonly jobs: JobsService,
     private readonly audit: AuditService,
+    private readonly mfa: MfaService,
+    private readonly signIns: SignInNotifier,
   ) {}
 
   /** Creates the account, signs the user in, and emails a verification link. */
@@ -81,8 +93,12 @@ export class AuthService {
     }
   }
 
-  /** Accepts an email or a username. Every failure path returns the same error and costs the same time. */
-  async login(input: LoginInput, meta: RequestMeta): Promise<IssuedSession> {
+  /**
+   * Accepts an email or a username. Every failure path returns the same error and costs the same
+   * time. With two-step verification on, a correct password yields a short-lived challenge,
+   * not a session: the session exists only after the code (loginWithCode).
+   */
+  async login(input: LoginInput, meta: RequestMeta): Promise<LoginResult> {
     const identifier = input.identifier.toLowerCase();
     await this.rateLimiter.consume(RateLimits.loginByIp, meta.ip ?? 'unknown');
     await this.rateLimiter.consume(RateLimits.loginByAccount, identifier);
@@ -108,7 +124,69 @@ export class AuthService {
     }
 
     await this.rateLimiter.reset(RateLimits.loginByAccount, identifier);
-    return this.sessions.create(user.id, meta);
+
+    if (await this.mfa.isEnabled(user.id)) {
+      const challengeToken = await this.tokens.issue(
+        user.id,
+        'mfa_challenge',
+        MFA_CHALLENGE_TTL_MS,
+      );
+      return {
+        kind: 'challenge',
+        challenge: {
+          mfaRequired: true,
+          challengeToken,
+          expiresAt: new Date(this.clock.now().getTime() + MFA_CHALLENGE_TTL_MS).toISOString(),
+        },
+      };
+    }
+    const session = await this.sessions.create(user.id, meta);
+    await this.signIns.afterSignIn(user.id, session.sessionId, meta);
+    return { kind: 'session', session };
+  }
+
+  /** Second step of a sign-in: the challenge from `login` plus a code. */
+  async loginWithCode(input: LoginMfaInput, meta: RequestMeta): Promise<IssuedSession> {
+    await this.rateLimiter.consume(RateLimits.loginMfaByIp, meta.ip ?? 'unknown');
+    const tokenHash = hashToken(input.challengeToken);
+    await this.rateLimiter.consume(RateLimits.mfaChallengeAttempts, tokenHash);
+    const now = this.clock.now();
+    const [challenge] = await this.db
+      .select({ userId: authTokens.userId })
+      .from(authTokens)
+      .where(
+        and(
+          eq(authTokens.tokenHash, tokenHash),
+          eq(authTokens.purpose, 'mfa_challenge'),
+          isNull(authTokens.consumedAt),
+          gt(authTokens.expiresAt, now),
+        ),
+      );
+    if (!challenge) {
+      throw new AppError(
+        401,
+        ErrorCode.TOKEN_INVALID,
+        'Sign-in expired, enter your password again',
+      );
+    }
+    const [user] = await this.db.select().from(users).where(eq(users.id, challenge.userId));
+    if (!user || user.status !== 'active') throw invalidCredentials();
+
+    await this.mfa.verify(user.id, input.code, meta);
+
+    // Consume the challenge and open the session together; a reused challenge fails here.
+    const session = await this.db.transaction(async (tx) => {
+      const userId = await this.tokens.consume(input.challengeToken, 'mfa_challenge', tx);
+      if (!userId)
+        throw new AppError(
+          401,
+          ErrorCode.TOKEN_INVALID,
+          'Sign-in expired, enter your password again',
+        );
+      return this.sessions.create(userId, meta, tx, { mfaVerified: true });
+    });
+    await this.signIns.afterSignIn(user.id, session.sessionId, meta);
+    return session;
   }
 
   async logout(auth: AuthContext): Promise<void> {
@@ -239,6 +317,7 @@ export class AuthService {
       username: user.username,
       emailVerified: user.emailVerifiedAt !== null,
       roles: auth.roles,
+      mfaEnabled: auth.mfaEnabled,
       createdAt: user.createdAt.toISOString(),
     };
   }

@@ -1,3 +1,4 @@
+import { generateSync } from 'otplib';
 import sharp from 'sharp';
 import { expect } from 'vitest';
 import { RoleService } from '../src/modules/access/role.service';
@@ -154,4 +155,57 @@ export async function addMember(
     .post(`${API}/clan-invitations/${invitation.id}/accept`)
     .set('Cookie', member.cookie);
   expect(acc.status, JSON.stringify(acc.body)).toBe(204);
+}
+
+/** Current authenticator code for a secret, at the harness clock. */
+export function totpAt(h: Harness, secret: string): string {
+  return generateSync({ secret, epoch: Math.floor(h.clock.now().getTime() / 1000) });
+}
+
+/**
+ * The next code: moves the clock to the next 30-second step first, because a code is accepted
+ * only once per step (replay protection).
+ */
+export function nextTotp(h: Harness, secret: string): string {
+  h.clock.advance(30_000);
+  return totpAt(h, secret);
+}
+
+export interface MfaActor extends Actor {
+  secret: string;
+  recoveryCodes: string[];
+}
+
+/** Turns on two-step verification for an actor, through the API. Keeps the same session. */
+export async function enableMfa(h: Harness, actor: Actor): Promise<MfaActor> {
+  const enroll = await h.http.post(`${API}/auth/mfa/enroll`).set('Cookie', actor.cookie);
+  expect(enroll.status, JSON.stringify(enroll.body)).toBe(200);
+  const secret = enroll.body.secret as string;
+  const confirm = await h.http
+    .post(`${API}/auth/mfa/enroll/confirm`)
+    .set('Cookie', actor.cookie)
+    .send({ code: nextTotp(h, secret) });
+  expect(confirm.status, JSON.stringify(confirm.body)).toBe(200);
+  return { ...actor, secret, recoveryCodes: confirm.body.recoveryCodes as string[] };
+}
+
+/** Password, then code. Returns the new session cookie. */
+export async function signInWithCode(
+  h: Harness,
+  username: string,
+  code: string,
+  userAgent = 'TestAgent/1.0',
+): Promise<string> {
+  const first = await h.http
+    .post(`${API}/auth/login`)
+    .set('User-Agent', userAgent)
+    .send({ identifier: username, password: PASSWORD });
+  expect(first.status, JSON.stringify(first.body)).toBe(200);
+  expect(first.body.mfaRequired).toBe(true);
+  const second = await h.http
+    .post(`${API}/auth/login/mfa`)
+    .set('User-Agent', userAgent)
+    .send({ challengeToken: first.body.challengeToken, code });
+  expect(second.status, JSON.stringify(second.body)).toBe(200);
+  return sessionCookie(second)!;
 }

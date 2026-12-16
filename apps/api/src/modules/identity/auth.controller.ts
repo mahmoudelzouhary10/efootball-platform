@@ -2,7 +2,10 @@ import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common'
 import {
   ChangePasswordInput,
   changePasswordSchema,
+  LoginChallengeResponse,
   LoginInput,
+  LoginMfaInput,
+  loginMfaSchema,
   loginSchema,
   MeResponse,
   RegisterInput,
@@ -49,8 +52,23 @@ export class AuthController {
     @Body(new ZodPipe(loginSchema)) body: LoginInput,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
+  ): Promise<MeResponse | LoginChallengeResponse> {
+    const result = await this.auth.login(body, requestMeta(req));
+    // Two-step verification on: no session yet, the client asks for the code.
+    if (result.kind === 'challenge') return result.challenge;
+    this.cookie.set(res, result.session.token, result.session.absoluteExpiresAt);
+    return this.auth.meByToken(result.session.token);
+  }
+
+  @Public()
+  @Post('login/mfa')
+  @HttpCode(200)
+  async loginMfa(
+    @Body(new ZodPipe(loginMfaSchema)) body: LoginMfaInput,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<MeResponse> {
-    const session = await this.auth.login(body, requestMeta(req));
+    const session = await this.auth.loginWithCode(body, requestMeta(req));
     this.cookie.set(res, session.token, session.absoluteExpiresAt);
     return this.auth.meByToken(session.token);
   }

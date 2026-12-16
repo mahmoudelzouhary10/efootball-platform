@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from './env';
 
+const PROD_KEY = Buffer.alloc(32, 7).toString('base64');
+
 const base = {
   DATABASE_URL: 'postgres://u:p@localhost:5432/db',
   REDIS_URL: 'redis://localhost:6379/0',
@@ -33,7 +35,28 @@ describe('loadConfig', () => {
         COOKIE_SECURE: 'true',
         MAIL_TRANSPORT: 'smtp',
         SMTP_URL: 'smtp://mail.example.com:587',
+        MFA_ENCRYPTION_KEY: PROD_KEY,
       }),
     ).not.toThrow();
+  });
+
+  it('refuses production without a real MFA encryption key', () => {
+    const prod = {
+      ...base,
+      NODE_ENV: 'production',
+      COOKIE_SECURE: 'true',
+      MAIL_TRANSPORT: 'smtp',
+      SMTP_URL: 'smtp://mail.example.com:587',
+    };
+    expect(() => loadConfig(prod)).toThrow(/MFA_ENCRYPTION_KEY/);
+    expect(() => loadConfig({ ...prod, MFA_ENCRYPTION_KEY: 'too-short' })).toThrow(
+      /32 random bytes/,
+    );
+  });
+
+  it('uses a marked fallback key in development only', () => {
+    const cfg = loadConfig({ ...base });
+    expect(cfg.mfaKeyIsDevFallback).toBe(true);
+    expect(loadConfig({ ...base, MFA_ENCRYPTION_KEY: PROD_KEY }).mfaKeyIsDevFallback).toBe(false);
   });
 });

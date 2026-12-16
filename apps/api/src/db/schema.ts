@@ -71,6 +71,10 @@ export const sessions = pgTable(
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     ip: text('ip'),
     userAgent: text('user_agent'),
+    /** Set when the session was opened (or upgraded) with a second factor. Staff need it. */
+    mfaVerifiedAt: timestamp('mfa_verified_at', { withTimezone: true }),
+    /** Last fresh code entry, for step-up on sensitive actions (valid for a few minutes). */
+    stepUpAt: timestamp('step_up_at', { withTimezone: true }),
   },
   (t) => [
     uniqueIndex('uq_sessions_token_hash').on(t.tokenHash),
@@ -80,7 +84,12 @@ export const sessions = pgTable(
   ],
 );
 
-export const AUTH_TOKEN_PURPOSES = ['email_verification', 'password_reset'] as const;
+/** `mfa_challenge`: the second step of a sign-in, issued after a correct password. */
+export const AUTH_TOKEN_PURPOSES = [
+  'email_verification',
+  'password_reset',
+  'mfa_challenge',
+] as const;
 export type AuthTokenPurpose = (typeof AUTH_TOKEN_PURPOSES)[number];
 
 export const authTokens = pgTable(
@@ -99,8 +108,42 @@ export const authTokens = pgTable(
   (t) => [
     uniqueIndex('uq_auth_tokens_hash').on(t.tokenHash),
     index('ix_auth_tokens_user_purpose').on(t.userId, t.purpose),
-    check('ck_auth_tokens_purpose', sql`${t.purpose} IN ('email_verification', 'password_reset')`),
+    check(
+      'ck_auth_tokens_purpose',
+      sql`${t.purpose} IN ('email_verification', 'password_reset', 'mfa_challenge')`,
+    ),
   ],
+);
+
+/**
+ * Authenticator-app (TOTP) secret, encrypted with AES-256-GCM (MFA_ENCRYPTION_KEY, the user id
+ * as associated data). `confirmed_at` is null while enrolment waits for the first code.
+ * `last_used_step` blocks replay: a code is accepted only for a later time step.
+ */
+export const userMfa = pgTable('user_mfa', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  secretCiphertext: text('secret_ciphertext').notNull(),
+  confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+  lastUsedStep: bigint('last_used_step', { mode: 'number' }),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One-time recovery codes. Only a keyed one-way hash (HMAC-SHA256) is stored. */
+export const mfaRecoveryCodes = pgTable(
+  'mfa_recovery_codes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    codeHash: text('code_hash').notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('uq_mfa_recovery_code').on(t.userId, t.codeHash)],
 );
 
 // ── access ──────────────────────────────────────────────────────────────────
