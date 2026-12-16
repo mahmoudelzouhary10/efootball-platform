@@ -89,7 +89,7 @@ Not verified here: the CI `docker-dev-env` job (no Docker in this workspace), Li
 
 **Blocking Phase 02:**
 
-- O-1: design v2.1 as the direction. Preview: `design/v2.1/`.
+- O-1: design v2.1 as the direction. Preview: branch `design/exploration`, kept separate from the app branch by the owner's rule.
 - O-5 with O-18: the Game ID verification method, and confirming the in-game facts.
 - O-114 and O-115: the Verified organizer criteria, and Official organizers.
 - New, O-120: who may approve an MFA reset.
