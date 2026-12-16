@@ -8,6 +8,41 @@
 
 ---
 
+## Part 0 — Pre-implementation checkpoint (16 Dec 2026)
+
+Every open decision below, sorted into three groups. The detail for each one stays in Part 3.
+
+### A. Blocking: needed before Phase 01 starts (4)
+
+| ID                      | Question                                                                                  | Recommendation                                                                         | If not approved                                                                                                                    |
+| ----------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| O-4                     | The implementation sequence (backlog §1) and release gates (roadmap v3 §3)                | Approve                                                                                | No phase can be planned against a fixed order                                                                                      |
+| O-45                    | Job system                                                                                | pg-boss                                                                                | BullMQ needs Redis persistence settings and cannot enqueue inside a Postgres transaction; P01-03, P01-04 and P01-09 are redesigned |
+| O-111 (with O-40, O-11) | Governance Model A: owner role, MFA for staff, step-up, reasons, cooling-off, break-glass | Approve Model A now; Model B (dual approval) when 2+ admins have had MFA for 30 days   | Dual approval from day one blocks every high-risk action while there is only one admin                                             |
+| O-8                     | Role model (permission matrix v2)                                                         | Approve. Phase 01 adds only `owner`; other roles arrive with the phase that needs them | Role endpoints in P01-06 cannot be finalized                                                                                       |
+
+### A2. Not blocking Phase 01, but needed while it runs
+
+They block Phase 02 or 03. Phase 01 takes about the time needed to settle them.
+
+| ID              | Question                                                         | Blocks   |
+| --------------- | ---------------------------------------------------------------- | -------- |
+| O-1             | Design v2 as the direction, so the English screens can start     | P02-E3   |
+| O-5 and O-18    | Game ID verification method, and the in-game facts               | P02-E2   |
+| O-114, O-115    | Verified organizer criteria; Official organizers at launch       | P02-E1   |
+| O-16, O-13, O-9 | First formats; captain; leaving a clan in a locked competition   | P03      |
+| O-106, O-34     | The spectate test and the KONAMI letter (owner actions, no code) | P08, P10 |
+
+### B. Engineering judgment (no owner action; the owner can override)
+
+Part 2 below, plus: the logging library, the TOTP library, the cooling-off durations (24 h admin appointment, 1 h security settings), the step-up window (5 min), and the recovery-code count (10).
+
+### C. Deferred until their phase
+
+O-21, O-23 legal part, O-25, O-27, O-28 (P05) · O-12 (P06) · O-113, O-48 (P07 and the pilot) · O-117, O-35 to O-38 (P08) · O-39, O-112, O-118, O-30 to O-32, O-10 (P09) · O-33 and O-46 production choice (before staging) · O-52 brand (before the pilot) · O-41 to O-44, O-51, O-53, O-109, O-110, O-116 (later).
+
+---
+
 ## Part 1 — What the owner decided (recorded)
 
 | ID      | Decision                                              | Owner's wording, summarized                                                                                                                                                                       | Status                                                         | Limits                                                              |

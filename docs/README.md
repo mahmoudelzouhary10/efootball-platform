@@ -5,20 +5,22 @@ Planning and engineering documentation for the eFootball Mobile competitive plat
 - **Branch:** `docs/strategic-review`. Documentation only. Not merged into `main`, not deployed.
 - **The same documents** also live in the Claude project, under `claude/`.
 
-## Status, 15 Dec 2026
+This is the **single authoritative index**. Where two documents disagree, the latest owner decision in the register wins, then the newest document.
 
-- **No new feature is implemented.**
-- **The owner's approvals so far:** English-only interface (migration planned, not built), PWA and push before the pilot, organizer tiers in principle, evidence standards, platform appeals and sanctions in principle, documentation in the repo.
-- **Open:** batch 1 in [`decisions/owner-decision-register-v2.md`](decisions/owner-decision-register-v2.md).
+## Status
+
+See [`tracker.md`](tracker.md). It is kept current; this index is not.
 
 ## Start here
 
-| Read first                               | Document                                                                           |
-| ---------------------------------------- | ---------------------------------------------------------------------------------- |
-| What the owner decided, and what is open | [decisions/owner-decision-register-v2.md](decisions/owner-decision-register-v2.md) |
-| The current plan and release milestones  | [roadmap/implementation-roadmap-v3.md](roadmap/implementation-roadmap-v3.md)       |
-| Every requirement from the owner         | [specification/master-specification.md](specification/master-specification.md)     |
-| The summary of the strategic review      | [strategy/A-executive-summary.md](strategy/A-executive-summary.md)                 |
+| Read first                                        | Document                                                                                                                     |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Where the project stands, and what to do next** | [**tracker.md**](tracker.md)                                                                                                 |
+| **The engineering backlog and phase order**       | [**roadmap/backlog.md**](roadmap/backlog.md)                                                                                 |
+| What the owner decided, and what is open          | [decisions/owner-decision-register-v2.md](decisions/owner-decision-register-v2.md) (Part 0: blocking, engineering, deferred) |
+| Release milestones and their criteria             | [roadmap/implementation-roadmap-v3.md](roadmap/implementation-roadmap-v3.md) §3                                              |
+| Every requirement from the owner                  | [specification/master-specification.md](specification/master-specification.md)                                               |
+| The summary of the strategic review               | [strategy/A-executive-summary.md](strategy/A-executive-summary.md)                                                           |
 
 ## Documentation that existed before (unchanged)
 

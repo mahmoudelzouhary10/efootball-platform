@@ -3,6 +3,7 @@
 - **Date:** 15 Dec 2026.
 - **Replaces:** the order and release plan of `roadmap/K-implementation-roadmap-v2.md`. The detailed scope per phase (database, API, UI, security, tests) in K v2 still applies, except where this document changes it.
 - **Status:** a proposal (O-4). Nothing is implemented until the owner authorizes it.
+- **16 Dec 2026:** the phase order in §2 is replaced by [`backlog.md`](backlog.md) §1 (P01–P11). The release milestones in §3 still apply.
 
 ## 1. Owner rules this version follows
 
