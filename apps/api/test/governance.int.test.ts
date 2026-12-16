@@ -253,13 +253,11 @@ describe('platform reviewer grants', () => {
     const o = await owner(h, 'the_owner');
     await verifiedUser(h, 'helper');
     expect((await grant(o, { username: 'helper', role: 'moderator' })).status).toBe(400);
-    await h.http
-      .post(`${API}/auth/register`)
-      .send({
-        email: 'nv@example.com',
-        username: 'not_verified',
-        password: 'some long passphrase',
-      });
+    await h.http.post(`${API}/auth/register`).send({
+      email: 'nv@example.com',
+      username: 'not_verified',
+      password: 'some long passphrase',
+    });
     expect(
       (await grant(o, { username: 'not_verified', role: 'moderator', reason: REASON })).status,
     ).toBe(400);

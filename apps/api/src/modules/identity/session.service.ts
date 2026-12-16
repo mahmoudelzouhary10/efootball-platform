@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, isNull, ne } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, ne } from 'drizzle-orm';
+import type { SessionItem } from '@efp/contracts';
+import { describeDevice, networkHint } from './device';
 import { Clock } from '../../common/clock';
 import type { RequestMeta } from '../../common/http/request-meta';
 import { DB, Database, DbExecutor } from '../../db/db.module';
@@ -131,6 +133,45 @@ export class SessionService {
           ? row.stepUpAt
           : null,
     };
+  }
+
+  /** The user's live sessions, newest activity first. */
+  async listForUser(userId: string, currentSessionId: string): Promise<SessionItem[]> {
+    const now = this.clock.now();
+    const rows = await this.db
+      .select()
+      .from(sessions)
+      .where(
+        and(
+          eq(sessions.userId, userId),
+          isNull(sessions.revokedAt),
+          gt(sessions.idleExpiresAt, now),
+          gt(sessions.absoluteExpiresAt, now),
+        ),
+      )
+      .orderBy(desc(sessions.lastSeenAt));
+    return rows.map((r) => ({
+      id: r.id,
+      current: r.id === currentSessionId,
+      createdAt: r.createdAt.toISOString(),
+      lastSeenAt: r.lastSeenAt.toISOString(),
+      device: describeDevice(r.userAgent),
+      networkHint: networkHint(r.ip),
+      mfaVerified: r.mfaVerifiedAt !== null,
+    }));
+  }
+
+  /** Revokes one of the user's own sessions. Returns false if it is not theirs or already gone. */
+  async revokeOwn(userId: string, sessionId: string): Promise<boolean> {
+    if (!/^[0-9a-f-]{36}$/i.test(sessionId)) return false;
+    const rows = await this.db
+      .update(sessions)
+      .set({ revokedAt: this.clock.now() })
+      .where(
+        and(eq(sessions.id, sessionId), eq(sessions.userId, userId), isNull(sessions.revokedAt)),
+      )
+      .returning({ id: sessions.id });
+    return rows.length === 1;
   }
 
   /** Marks a session as verified with a second factor (after enrolment or step-up). */

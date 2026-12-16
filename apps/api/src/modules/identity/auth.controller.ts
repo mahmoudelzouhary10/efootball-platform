@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
 import {
   ChangePasswordInput,
   changePasswordSchema,
@@ -14,6 +14,7 @@ import {
   requestPasswordResetSchema,
   ResetPasswordInput,
   resetPasswordSchema,
+  SessionsResponse,
   VerifyEmailInput,
   verifyEmailSchema,
 } from '@efp/contracts';
@@ -22,7 +23,9 @@ import { requestMeta } from '../../common/http/request-meta';
 import { ZodPipe } from '../../common/validation/zod-body.pipe';
 import { CurrentAuth, Public } from './auth.decorators';
 import { AuthService } from './auth.service';
+import { AppError } from '../../common/errors/app-error';
 import { SessionCookie } from './session-cookie';
+import { SessionService } from './session.service';
 import type { AuthContext } from './session.service';
 
 @Controller('auth')
@@ -30,7 +33,20 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly cookie: SessionCookie,
+    private readonly sessions: SessionService,
   ) {}
+
+  @Get('sessions')
+  async listSessions(@CurrentAuth() auth: AuthContext): Promise<SessionsResponse> {
+    return { items: await this.sessions.listForUser(auth.userId, auth.sessionId) };
+  }
+
+  /** Signs out one device. Signing out this device is POST /auth/logout. */
+  @Post('sessions/:id/revoke')
+  @HttpCode(204)
+  async revokeSession(@CurrentAuth() auth: AuthContext, @Param('id') id: string): Promise<void> {
+    if (!(await this.sessions.revokeOwn(auth.userId, id))) throw AppError.notFound();
+  }
 
   @Public()
   @Post('register')
