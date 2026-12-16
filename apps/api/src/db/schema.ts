@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   check,
   customType,
   index,
@@ -7,6 +8,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -124,24 +126,56 @@ export const userRoles = pgTable(
 
 // ── platform ────────────────────────────────────────────────────────────────
 
+/**
+ * Append-only, hash-chained audit trail (migration 0003).
+ *
+ * `seq`, `prev_hash` and `hash` are set by the `audit_logs_chain` trigger, never by the app:
+ * each row's hash covers its content and the previous row's hash, in `seq` order. Triggers
+ * reject UPDATE, DELETE and TRUNCATE. See docs/operations/audit-log.md for what this does and
+ * does not protect against.
+ */
 export const auditLogs = pgTable(
   'audit_logs',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    /** Null for system actions (jobs) or when the actor account was deleted. */
-    actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+    /**
+     * Null for system actions (jobs, CLI). Accounts are anonymized, never deleted, so this
+     * reference never changes after the row is written.
+     */
+    actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'restrict' }),
     action: text('action').notNull(),
     targetType: text('target_type').notNull(),
     targetId: text('target_id').notNull(),
     metadata: jsonb('metadata').$type<Record<string, unknown>>(),
     ip: text('ip'),
     createdAt: createdAt(),
+    seq: bigint('seq', { mode: 'number' }),
+    prevHash: text('prev_hash'),
+    hash: text('hash'),
   },
   (t) => [
     index('ix_audit_target').on(t.targetType, t.targetId),
     index('ix_audit_actor').on(t.actorUserId),
     index('ix_audit_created').on(t.createdAt.desc(), t.id.desc()),
+    uniqueIndex('uq_audit_seq').on(t.seq),
+    // Two rows can never claim the same predecessor: the chain cannot fork.
+    uniqueIndex('uq_audit_prev_hash').on(t.prevHash),
+    check(
+      'ck_audit_chained',
+      sql`${t.seq} IS NOT NULL AND ${t.prevHash} IS NOT NULL AND ${t.hash} IS NOT NULL`,
+    ),
   ],
+);
+
+/** The newest chain position. One row (id = 1), written only by the audit_logs_chain trigger. */
+export const auditChainHead = pgTable(
+  'audit_chain_head',
+  {
+    id: smallint('id').primaryKey(),
+    seq: bigint('seq', { mode: 'number' }).notNull(),
+    hash: text('hash').notNull(),
+  },
+  (t) => [check('ck_audit_chain_head_single', sql`${t.id} = 1`)],
 );
 
 // ── mail ────────────────────────────────────────────────────────────────────

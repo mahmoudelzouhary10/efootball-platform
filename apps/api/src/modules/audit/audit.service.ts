@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { desc, getTableColumns, sql } from 'drizzle-orm';
+import { desc, lt } from 'drizzle-orm';
+import { isSensitiveKey } from '../../common/logging/redact';
 import { DB, Database, DbExecutor } from '../../db/db.module';
 import { auditLogs } from '../../db/schema';
 
@@ -18,14 +19,16 @@ export interface AuditPage {
 }
 
 /**
- * Append-only audit trail. Pass the open transaction so the log entry commits
- * (or rolls back) together with the change it describes.
+ * Append-only, hash-chained audit trail (the chain is built by a database trigger).
+ * Pass the open transaction so the entry commits or rolls back with the change it describes.
+ * Metadata must never hold a secret; `record` refuses keys that look like one.
  */
 @Injectable()
 export class AuditService {
   constructor(@Inject(DB) private readonly db: Database) {}
 
   async record(entry: AuditEntry, executor: DbExecutor = this.db): Promise<void> {
+    if (entry.metadata) assertNoSecretKeys(entry.metadata);
     await executor.insert(auditLogs).values({
       actorUserId: entry.actorUserId,
       action: entry.action,
@@ -36,42 +39,39 @@ export class AuditService {
     });
   }
 
-  /**
-   * Newest first, keyset pagination on (created_at, id). The cursor carries created_at as
-   * Postgres text so microsecond precision survives the round trip (JS Dates keep only ms).
-   */
+  /** Newest first, keyset pagination on the chain position (`seq`), which is unique and ordered. */
   async list(limit: number, cursor?: string): Promise<AuditPage> {
-    const after = cursor ? decodeCursor(cursor) : null;
+    const before = cursor ? decodeCursor(cursor) : null;
     const rows = await this.db
-      .select({
-        ...getTableColumns(auditLogs),
-        createdAtText: sql<string>`${auditLogs.createdAt}::text`,
-      })
+      .select()
       .from(auditLogs)
-      .where(
-        after
-          ? sql`(${auditLogs.createdAt}, ${auditLogs.id}) < (${after.createdAt}::timestamptz, ${after.id}::uuid)`
-          : undefined,
-      )
-      .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
+      .where(before !== null ? lt(auditLogs.seq, before) : undefined)
+      .orderBy(desc(auditLogs.seq))
       .limit(limit + 1);
-
     const page = rows.slice(0, limit);
     const last = page.at(-1);
     return {
-      items: page.map(({ createdAtText: _ignored, ...row }) => row),
-      nextCursor: rows.length > limit && last ? encodeCursor(last.createdAtText, last.id) : null,
+      items: page,
+      nextCursor: rows.length > limit && last?.seq ? encodeCursor(last.seq) : null,
     };
   }
 }
 
-function encodeCursor(createdAt: string, id: string): string {
-  return Buffer.from(`${createdAt}|${id}`).toString('base64url');
+function encodeCursor(seq: number): string {
+  return Buffer.from(`seq:${seq}`).toString('base64url');
 }
 
 /** Returns null for malformed cursors (treated as "first page"). */
-function decodeCursor(cursor: string): { createdAt: string; id: string } | null {
-  const [ts, id] = Buffer.from(cursor, 'base64url').toString().split('|');
-  if (!ts || Number.isNaN(Date.parse(ts)) || !id || !/^[0-9a-f-]{36}$/i.test(id)) return null;
-  return { createdAt: ts, id };
+function decodeCursor(cursor: string): number | null {
+  const m = /^seq:(\d{1,15})$/.exec(Buffer.from(cursor, 'base64url').toString());
+  return m ? Number(m[1]) : null;
+}
+
+function assertNoSecretKeys(value: unknown, path = 'metadata'): void {
+  if (value === null || typeof value !== 'object') return;
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (isSensitiveKey(k))
+      throw new Error(`Refusing to write a secret to the audit log: ${path}.${k}`);
+    assertNoSecretKeys(v, `${path}.${k}`);
+  }
 }

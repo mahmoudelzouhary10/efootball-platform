@@ -91,9 +91,17 @@ export async function createHarness(): Promise<Harness> {
     },
     async reset() {
       logLines.length = 0;
-      await db.execute(
-        sql`TRUNCATE users, email_deliveries, sessions, auth_tokens, user_roles, audit_logs, media, player_profiles, clans, clan_applications, clan_memberships, clan_invitations, clan_join_requests RESTART IDENTITY CASCADE`,
-      );
+      // audit_logs rejects TRUNCATE. Test databases only: replica mode (superuser) skips
+      // user triggers for this one transaction, then the chain restarts at genesis.
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`SET LOCAL session_replication_role = replica`);
+        await tx.execute(
+          sql`TRUNCATE users, email_deliveries, sessions, auth_tokens, user_roles, audit_logs, media, player_profiles, clans, clan_applications, clan_memberships, clan_invitations, clan_join_requests RESTART IDENTITY CASCADE`,
+        );
+        await tx.execute(
+          sql`UPDATE audit_chain_head SET seq = 0, hash = repeat('0', 64) WHERE id = 1`,
+        );
+      });
       await jobs.deleteAllJobs();
       await redis.flushdb();
       mailer.clear();

@@ -14,7 +14,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node dist/db/migrate.js",
     "db:migrate:dev": "tsx src/db/migrate.ts",
-    "role:grant": "node dist/cli/grant-role.js"
+    "role:grant": "node dist/cli/grant-role.js",
+    "audit:verify": "node dist/cli/audit-verify.js"
   },
   "dependencies": {
     "@efp/contracts": "workspace:*",
