@@ -1,7 +1,8 @@
 import type { AdminOverviewResponse } from '@efp/contracts';
-import { ClipboardCheck, Shield, UserRound, Users } from 'lucide-react';
+import { ClipboardCheck, KeyRound, Shield, UserRound, Users } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { isMfaCode, MfaGate } from '@/components/admin/mfa-gate';
 import { buttonClass, Card, cx, PageContainer } from '@/components/ui';
 import { Link } from '@/i18n/routing';
 import { getCurrentUser, isStaff, serverGet } from '@/lib/session';
@@ -15,11 +16,14 @@ export default async function AdminPage({ params }: { params: Promise<{ locale: 
   const { locale } = await params;
   setRequestLocale(locale);
   // Non-staff get a plain 404: the admin area isn't advertised. The API enforces permissions.
-  if (!isStaff(await getCurrentUser())) notFound();
+  const user = await getCurrentUser();
+  if (!isStaff(user)) notFound();
   const res = await serverGet<AdminOverviewResponse>('/admin/overview');
+  if (!res.ok && isMfaCode(res.code)) return <MfaGate code={res.code} />;
   if (!res.ok) notFound();
+  const canManageStaff = !!user?.roles.some((r) => r === 'owner' || r === 'admin');
   const o = res.data;
-  const t = await getTranslations('admin');
+  const [t, tStaff] = await Promise.all([getTranslations('admin'), getTranslations('staff')]);
 
   const stats = [
     { label: t('users'), value: o.users, icon: UserRound },
@@ -54,6 +58,23 @@ export default async function AdminPage({ params }: { params: Promise<{ locale: 
           {t('openQueue')}
         </Link>
       </Card>
+
+      {canManageStaff && (
+        <Card className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-4">
+            <div className="grid size-12 place-items-center rounded-full bg-surface-3 text-ink-muted">
+              <KeyRound className="size-6" aria-hidden />
+            </div>
+            <div>
+              <p className="font-semibold">{tStaff('nav')}</p>
+              <p className="text-sm text-ink-muted">{tStaff('navDescription')}</p>
+            </div>
+          </div>
+          <Link href="/admin/staff" className={buttonClass('secondary')}>
+            {tStaff('nav')}
+          </Link>
+        </Card>
+      )}
 
       <h2 className="mb-3 mt-10 text-lg font-semibold">{t('overviewTitle')}</h2>
       <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-[var(--radius-card)] border border-line bg-line sm:grid-cols-3">

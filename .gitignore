@@ -11,6 +11,7 @@ coverage/
 *.tsbuildinfo
 next-env.d.ts
 .e2e-mail.jsonl
+.e2e-owner.json
 test-results/
 playwright-report/
 var/

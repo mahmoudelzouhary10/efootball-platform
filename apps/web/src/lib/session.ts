@@ -6,7 +6,8 @@ import { cache } from 'react';
 
 const API_INTERNAL_URL = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
 
-export type ServerResult<T> = { ok: true; data: T } | { ok: false; status: number };
+export type ServerResult<T> =
+  { ok: true; data: T } | { ok: false; status: number; code: string | null };
 
 /**
  * Server-side GET against the API, forwarding the browser's cookies. The API stays the only
@@ -20,7 +21,11 @@ export async function serverGet<T>(path: string): Promise<ServerResult<T>> {
   });
   if (res.ok) return { ok: true, data: (await res.json()) as T };
   if (res.status >= 500) throw new Error(`API ${path} failed with ${res.status}`);
-  return { ok: false, status: res.status };
+  const code = await res
+    .json()
+    .then((p: { code?: string }) => p.code ?? null)
+    .catch(() => null);
+  return { ok: false, status: res.status, code };
 }
 
 /** Like serverGet, but a 404 renders the not-found page. */

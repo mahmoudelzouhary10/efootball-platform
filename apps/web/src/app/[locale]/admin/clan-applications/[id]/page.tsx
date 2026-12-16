@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { Avatar, ClanTag, Country, Crest } from '@/components/identity';
 import { buttonClass, Card, Chip, PageContainer } from '@/components/ui';
 import { Link } from '@/i18n/routing';
+import { isMfaCode, MfaGate } from '@/components/admin/mfa-gate';
 import { getCurrentUser, isStaff, serverGet } from '@/lib/session';
 import { ReviewActions } from './review-actions';
 import { isolate } from '@/lib/bidi';
@@ -39,6 +40,7 @@ export default async function ReviewApplicationPage({
   if (!isStaff(await getCurrentUser())) notFound();
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const res = await serverGet<AdminClanApplicationResponse>(`/admin/clan-applications/${id}`);
+  if (!res.ok && isMfaCode(res.code)) return <MfaGate code={res.code} />;
   if (!res.ok) notFound();
   const app = res.data;
   const [t, tStatus, format] = await Promise.all([

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { expect, request, type APIRequestContext, type Page } from '@playwright/test';
@@ -157,4 +157,85 @@ export async function expectNoHorizontalScroll(page: Page): Promise<void> {
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
+}
+
+// ── two-step verification helpers ───────────────────────────────────────────
+
+const { Client: PgClient } = apiRequire('pg') as {
+  Client: new (o: { connectionString: string }) => {
+    connect(): Promise<void>;
+    query(q: string, v?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
+    end(): Promise<void>;
+  };
+};
+
+/** Runs SQL against the e2e database (for setting up states, never for assertions on secrets). */
+export async function e2eSql(query: string, values: unknown[] = []) {
+  const client = new PgClient({ connectionString: E2E.databaseUrl });
+  await client.connect();
+  try {
+    return (await client.query(query, values)).rows;
+  } finally {
+    await client.end();
+  }
+}
+
+const lastStep = new Map<string, number>();
+
+/**
+ * A code for the secret that has not been used yet. A code works once per 30-second step
+ * (replay protection), so this waits for the next step when needed.
+ */
+export async function freshCode(secret: string): Promise<string> {
+  for (;;) {
+    const step = Math.floor(Date.now() / 30_000);
+    if (step > (lastStep.get(secret) ?? -1)) {
+      lastStep.set(secret, step);
+      return otplib.generateSync({ secret, epoch: Math.floor(Date.now() / 1000) });
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
+
+export interface Owner {
+  username: string;
+  secret: string;
+  recoveryToken: string;
+}
+
+const OWNER_FILE = path.resolve(__dirname, '../.e2e-owner.json');
+
+/**
+ * The single platform owner for this test run (there can be only one per database). Created
+ * once through the server CLI, with two-step verification turned on through the API.
+ */
+export async function ensureOwner(): Promise<Owner> {
+  if (existsSync(OWNER_FILE)) return JSON.parse(readFileSync(OWNER_FILE, 'utf8')) as Owner;
+  const actor = await apiActor(uniqueName('own'));
+  const out = execFileSync(process.execPath, ['dist/cli/owner-bootstrap.js', actor.username], {
+    cwd: apiDir,
+    env: { ...process.env, ...E2E.apiEnv, MAIL_TRANSPORT: 'log' },
+  }).toString();
+  const recoveryToken = /^\s+([A-Za-z0-9_-]{40,})\s*$/m.exec(out)![1]!;
+  const enroll = await actor.api.post('/api/v1/auth/mfa/enroll');
+  const { secret } = (await enroll.json()) as { secret: string };
+  const confirm = await actor.api.post('/api/v1/auth/mfa/enroll/confirm', {
+    data: { code: await freshCode(secret) },
+  });
+  expect(confirm.status(), await confirm.text()).toBe(200);
+  const owner = { username: actor.username, secret, recoveryToken };
+  writeFileSync(OWNER_FILE, JSON.stringify(owner));
+  return owner;
+}
+
+/** Signs in through the real form, including the code step. */
+export async function signInWithCode(page: Page, username: string, secret: string): Promise<void> {
+  await page.goto('/login');
+  await page.getByLabel('Email or username').fill(username);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByRole('heading', { name: 'Enter your code' })).toBeVisible();
+  await page.getByLabel('Code', { exact: true }).fill(await freshCode(secret));
+  await page.getByRole('button', { name: 'Verify and log in' }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
 }
