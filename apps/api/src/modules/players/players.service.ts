@@ -173,8 +173,8 @@ export class PlayersService {
     return row ? { ...toPublic(row), gameId: row.profile.gameId } : null;
   }
 
-  /** Internal: one query for both projections. */
-  async loadProfile(username: string) {
+  /** One query for both projections. Private: the row carries the Game ID. */
+  private async loadProfile(username: string) {
     const [row] = await this.db
       .select({
         profile: playerProfiles,

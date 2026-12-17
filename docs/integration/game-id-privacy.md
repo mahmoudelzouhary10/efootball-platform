@@ -27,6 +27,12 @@ Branch `feat/game-id-privacy`, from `main` `a9a80f2`. Draft PR; merging needs th
 
 Tests: `apps/api/test/game-id-privacy.int.test.ts` (5), `apps/web/e2e/game-id-privacy.spec.ts` (1, mobile and desktop).
 
+**How the e2e check avoids a false pass (owner condition, 18 Dec 2026):** every response is checked before the absence check. It must be status 200 with redirects not followed, have the expected content type (`application/json`, `text/html`, `text/x-component`), and contain a marker of the page it should be (the display name, "ID verified", the clan name). An empty, error, redirect or sign-in page therefore fails the test. The player is **verified** and on the roster of a real clan, so the clan detail page, the roster JSON and `/clans` are checked for the signed-out, unrelated and owner views, in raw, upper, lower and normalized forms of the ID.
+
+- The first version of the RSC check requested the page with only an `RSC: 1` header. Next.js answers that with a 307 to `?_rsc`, so the absence check was reading a redirect. The stronger test caught it. It now requests `?_rsc` directly and requires a 200 `text/x-component`.
+- **Mutation check:** with the Game ID added back to the public projection on purpose, the test failed (`"Prv-…-Id" leaked`). After reverting, it passed.
+- `PlayersService.loadProfile` (whose row carries the ID) is now private, so only the two projections can reach it.
+
 **One test moved, not weakened:** `long-values.spec` checked the 24-character ID on the public page. The public page no longer has it, so the "whole and copyable" check now runs on the dashboard (the owner's view), and the public page asserts the ID is absent from its HTML.
 
 ## Limits
