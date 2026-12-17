@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Request } from '@playwright/test';
+import { expect, request, test, type Page, type Request } from '@playwright/test';
 import {
   apiActor,
   browserUser,
@@ -108,11 +108,27 @@ test('a date across midnight follows the viewer, not UTC', async ({ browser }) =
   const page = await ctx.newPage();
   const username = uniqueName('tzmid');
   await browserUser(page, username);
-  // A session last seen at 22:30 UTC on 17 Dec is 01:30 on 18 Dec in Istanbul.
-  await e2eSql(
-    `update sessions set last_seen_at = '2026-12-17T22:30:00Z' where user_id = (select id from users where username = $1)`,
+  // A second session, signed in elsewhere and never used again, so the server never touches it.
+  // (The browser's own session is refreshed to "now" on every request once 5 minutes have passed,
+  // so a fixed instant written to it only held while that instant was still in the future.)
+  const other = await request.newContext({
+    baseURL: E2E.webUrl,
+    extraHTTPHeaders: { Origin: E2E.webUrl },
+  });
+  const login = await other.post('/api/v1/auth/login', {
+    data: { identifier: username, password: PASSWORD },
+  });
+  expect(login.status(), await login.text()).toBe(200);
+  await other.dispose();
+  // That session was last seen at 22:30 UTC on 17 Dec: 01:30 on 18 Dec in Istanbul.
+  const updated = await e2eSql(
+    `update sessions set last_seen_at = '2026-12-17T22:30:00Z'
+       where id = (select id from sessions where user_id = (select id from users where username = $1)
+                   order by created_at desc limit 1)
+     returning id`,
     [username],
   );
+  expect(updated).toHaveLength(1);
   await page.goto('/account');
   await expect(page.getByText('18 Dec 2026, 01:30 Istanbul time')).toBeVisible();
   await expect(page.getByText(/17 Dec 2026, 22:30/)).toHaveCount(0);

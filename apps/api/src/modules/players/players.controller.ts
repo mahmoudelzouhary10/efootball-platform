@@ -3,7 +3,8 @@ import {
   CreatePlayerProfileInput,
   createPlayerProfileSchema,
   ErrorCode,
-  PlayerProfileResponse,
+  OwnPlayerProfileResponse,
+  PublicPlayerProfileResponse,
   UpdatePlayerProfileInput,
   updatePlayerProfileSchema,
 } from '@efp/contracts';
@@ -18,8 +19,8 @@ export class PlayersController {
   constructor(private readonly players: PlayersService) {}
 
   @Get('me/player-profile')
-  async mine(@CurrentAuth() auth: AuthContext): Promise<PlayerProfileResponse> {
-    const profile = await this.players.publicProfile(auth.username);
+  async mine(@CurrentAuth() auth: AuthContext): Promise<OwnPlayerProfileResponse> {
+    const profile = await this.players.ownProfile(auth.username);
     if (!profile) throw new AppError(404, ErrorCode.PROFILE_REQUIRED, 'No player profile yet');
     return profile;
   }
@@ -28,7 +29,7 @@ export class PlayersController {
   create(
     @CurrentAuth() auth: AuthContext,
     @Body(new ZodPipe(createPlayerProfileSchema)) body: CreatePlayerProfileInput,
-  ): Promise<PlayerProfileResponse> {
+  ): Promise<OwnPlayerProfileResponse> {
     return this.players.create(auth, body);
   }
 
@@ -36,14 +37,14 @@ export class PlayersController {
   update(
     @CurrentAuth() auth: AuthContext,
     @Body(new ZodPipe(updatePlayerProfileSchema)) body: UpdatePlayerProfileInput,
-  ): Promise<PlayerProfileResponse> {
+  ): Promise<OwnPlayerProfileResponse> {
     return this.players.update(auth, body);
   }
 
-  /** Public player page. */
+  /** Public player page: verification status only, never the Game ID itself. */
   @Public()
   @Get('players/:username')
-  async byUsername(@Param('username') username: string): Promise<PlayerProfileResponse> {
+  async byUsername(@Param('username') username: string): Promise<PublicPlayerProfileResponse> {
     if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) throw AppError.notFound();
     const profile = await this.players.publicProfile(username);
     if (!profile) throw AppError.notFound();

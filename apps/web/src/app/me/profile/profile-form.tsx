@@ -4,7 +4,7 @@ import {
   BIO_MAX,
   DISPLAY_NAME_MAX,
   DISPLAY_NAME_MIN,
-  type PlayerProfileResponse,
+  type OwnPlayerProfileResponse,
 } from '@efp/contracts';
 import { useTranslations } from '@/lib/copy';
 import { useState, type FormEvent } from 'react';
@@ -19,7 +19,7 @@ export function ProfileForm({
   profile,
   countries,
 }: {
-  profile: PlayerProfileResponse | null;
+  profile: OwnPlayerProfileResponse | null;
   countries: CountryOptions;
 }) {
   const t = useTranslations('profileForm');
