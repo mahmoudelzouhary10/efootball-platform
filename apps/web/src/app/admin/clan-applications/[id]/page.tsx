@@ -1,6 +1,7 @@
 import type { AdminClanApplicationResponse } from '@efp/contracts';
 import { CircleCheck, CircleX, ExternalLink, Mail } from 'lucide-react';
-import { getFormatter, getTranslations } from '@/lib/copy';
+import { getTranslations } from '@/lib/copy';
+import { getFormatter } from '@/lib/time-server';
 import { notFound } from 'next/navigation';
 import { Avatar, ClanTag, Country, Crest } from '@/components/identity';
 import { buttonClass, Card, Chip, PageContainer } from '@/components/ui';
@@ -60,7 +61,7 @@ export default async function ReviewApplicationPage({
         {t('backToQueue')}
       </Link>
 
-      <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)] lg:items-start">
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)] lg:items-start">
         {/* What is being reviewed: exactly the five criteria. */}
         <Card>
           <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:items-start sm:text-start">
@@ -186,10 +187,10 @@ export default async function ReviewApplicationPage({
             >
               <Avatar url={app.applicant.avatarUrl} name={app.applicant.displayName} size="md" />
               <div className="min-w-0">
-                <p className="truncate font-medium">
+                <p className="[overflow-wrap:anywhere] font-medium">
                   <bdi>{app.applicant.displayName}</bdi>
                 </p>
-                <p className="truncate text-xs text-ink-muted" dir="ltr">
+                <p className="[overflow-wrap:anywhere] text-xs text-ink-muted" dir="ltr">
                   @{app.applicant.username}
                 </p>
               </div>
@@ -198,7 +199,7 @@ export default async function ReviewApplicationPage({
               <div className="flex items-center gap-2">
                 <dt className="sr-only">{t('email')}</dt>
                 <Mail className="size-4 text-ink-faint" aria-hidden />
-                <dd className="min-w-0 truncate" dir="ltr">
+                <dd className="min-w-0 [overflow-wrap:anywhere]" dir="ltr">
                   {app.applicant.email}
                 </dd>
                 <Chip tone={app.applicant.emailVerified ? 'green' : 'amber'}>

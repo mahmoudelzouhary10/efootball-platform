@@ -160,3 +160,53 @@ test('a new version waits, the page offers Reload, and the reload switches to it
   // which differs from this test's ?release=next URL and so counts as one more update. In a
   // real deploy the URL never changes and only a changed file triggers the prompt.)
 });
+
+test('an install from the previous version upgrades: new offline page, old caches gone', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  await swReady(page);
+  // What a v1 worker left behind: its offline document (old colours) and a v1 static cache.
+  await page.evaluate(async () => {
+    const old = await caches.open('efp-offline-v1');
+    await old.put(
+      '/offline.html',
+      new Response('<!doctype html><title>Offline</title><style>a{background:#c7f05a}</style>', {
+        headers: { 'content-type': 'text/html' },
+      }),
+    );
+    const stat = await caches.open('efp-static-v1');
+    await stat.put('/fonts/readex-pro-latin-700-normal.woff2', new Response('old font'));
+  });
+  // The deploy: the browser finds a changed worker; it waits until the user reloads.
+  await page.evaluate(() =>
+    navigator.serviceWorker.register('/sw.js?release=next', { scope: '/' }),
+  );
+  const prompt = page.getByRole('status').filter({ hasText: 'A new version is available.' });
+  await expect(prompt).toBeVisible({ timeout: 15_000 });
+  await prompt.getByRole('button', { name: 'Reload' }).click();
+  await expect
+    .poll(() => page.evaluate(() => caches.keys()).catch(() => [] as string[]), { timeout: 15_000 })
+    .not.toContain('efp-offline-v1');
+  const keys = await page.evaluate(() => caches.keys());
+  expect(keys).not.toContain('efp-static-v1');
+  expect(keys).toContain('efp-offline-v2');
+  const offline = await page.evaluate(
+    async () => (await (await caches.match('/offline.html'))?.text()) ?? '',
+  );
+  expect(offline).not.toContain('#c7f05a');
+  expect(offline).toContain('#f3f5f1');
+  // Still nothing private: only static files and the offline document.
+  for (const e of await cacheContents(page)) {
+    const u = new URL(e.url);
+    expect(u.pathname.startsWith('/api/'), u.pathname).toBe(false);
+    if (u.pathname !== '/offline.html') expect(e.type).not.toContain('text/html');
+  }
+  // And it is what a user sees with no connection.
+  await context.setOffline(true);
+  await page.goto('/clans').catch(() => undefined);
+  await expect(page.locator('body')).toContainText(/offline/i);
+  expect(await page.content()).not.toContain('#c7f05a');
+  await context.setOffline(false);
+});

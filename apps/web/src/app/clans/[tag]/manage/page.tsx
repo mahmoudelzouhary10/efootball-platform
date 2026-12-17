@@ -5,7 +5,8 @@ import type {
   MyClanResponse,
 } from '@efp/contracts';
 import { Inbox, MailOpen } from 'lucide-react';
-import { getFormatter, getTranslations } from '@/lib/copy';
+import { getTranslations } from '@/lib/copy';
+import { getFormatter } from '@/lib/time-server';
 import { Avatar, ClanTag, Crest, flagEmoji, RoleBadge } from '@/components/identity';
 import { Alert, buttonClass, Card, cx, EmptyState, PageContainer } from '@/components/ui';
 import Link from 'next/link';
@@ -73,7 +74,7 @@ export default async function ManageClanPage({ params, searchParams }: Props) {
         <Crest logoUrl={clan.logoUrl} tag={clan.tag} name={clan.name} size="md" />
         <div className="min-w-0">
           <p className="text-sm text-ink-muted">{t('title')}</p>
-          <h1 className="truncate text-2xl font-bold sm:text-3xl">
+          <h1 className="[overflow-wrap:anywhere] text-2xl font-bold sm:text-3xl">
             <Link href={`/clans/${clan.tag}`} className="hover:text-accent">
               <bdi>{clan.name}</bdi>
             </Link>
@@ -103,9 +104,7 @@ export default async function ManageClanPage({ params, searchParams }: Props) {
                   <span
                     className={cx(
                       'rounded-full px-1.5 text-xs tabular',
-                      x === 'requests'
-                        ? 'bg-accent text-accent-ink'
-                        : 'bg-surface-3 text-ink-muted',
+                      x === 'requests' ? 'bg-surface-3 text-ink' : 'bg-surface-3 text-ink-muted',
                     )}
                   >
                     {counts[x]}
@@ -122,7 +121,7 @@ export default async function ManageClanPage({ params, searchParams }: Props) {
 
       <div className="mt-6">
         {tab === 'members' && (
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)] lg:items-start">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)] lg:items-start">
             <Card>
               <p className="mb-3 text-sm text-ink-muted tabular">
                 {t('capacity', { count: clan.memberCount, max: clan.maxMembers })}
@@ -134,13 +133,13 @@ export default async function ManageClanPage({ params, searchParams }: Props) {
                     <li key={m.id} className="flex items-center gap-3 px-2 py-3">
                       <Avatar url={m.avatarUrl} name={m.displayName} size="md" />
                       <div className="min-w-0 flex-1">
-                        <p className="flex items-center gap-2 font-medium">
-                          <span className="truncate">
+                        <p className="flex flex-wrap items-center gap-x-2 font-medium">
+                          <span className="min-w-0 [overflow-wrap:anywhere]">
                             <bdi>{m.displayName}</bdi>
                           </span>
                           <span aria-hidden>{flagEmoji(m.countryCode)}</span>
                         </p>
-                        <p className="truncate text-xs text-ink-muted" dir="ltr">
+                        <p className="[overflow-wrap:anywhere] text-xs text-ink-muted" dir="ltr">
                           @{m.username}
                         </p>
                       </div>
@@ -225,7 +224,7 @@ export default async function ManageClanPage({ params, searchParams }: Props) {
                   <li key={inv.id} className="flex flex-wrap items-center gap-3 px-2 py-3">
                     <Avatar url={inv.player.avatarUrl} name={inv.player.displayName} size="md" />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">
+                      <p className="[overflow-wrap:anywhere] font-medium">
                         <bdi>{inv.player.displayName}</bdi>
                       </p>
                       <p className="text-xs text-ink-muted">

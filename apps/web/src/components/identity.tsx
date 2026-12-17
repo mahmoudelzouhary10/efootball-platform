@@ -18,8 +18,9 @@ const CREST_SIZES: Record<CrestSize, { box: string; tag: string }> = {
 };
 
 /**
- * Shield-cut frame holding the clan logo. With no logo, the tag is set in kit lettering
- * on a gradient derived from the tag, so every clan still has a distinct mark.
+ * The clan's own uploaded crest, shown whole (never cropped or recoloured). With no logo, the
+ * TAG is set in kit lettering on the platform's neutral tile: the same for every clan, so no
+ * colour is invented or extracted from a logo.
  */
 export function Crest({
   logoUrl,
@@ -38,42 +39,40 @@ export function Crest({
   priority?: boolean;
 }) {
   const s = CREST_SIZES[size];
-  const hue = [...tag].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
   return (
-    <div className={cx('relative shrink-0', s.box, className)}>
-      {/* Gold rim */}
-      <div className="crest-shape absolute inset-0 bg-gradient-to-b from-accent/80 to-accent/20" />
-      <div className="crest-shape absolute inset-[2px] overflow-hidden bg-surface-2">
-        {logoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- served by our API, already sized
-          <img
-            src={logoUrl}
-            alt={name}
-            className="size-full object-cover"
-            loading={priority ? 'eager' : 'lazy'}
-            fetchPriority={priority ? 'high' : 'auto'}
-            decoding="async"
-          />
-        ) : (
-          <div
-            role="img"
-            aria-label={name}
-            className="grid size-full place-items-center"
-            style={{
-              background: `linear-gradient(160deg, hsl(${hue} 45% 32%), hsl(${(hue + 40) % 360} 50% 16%))`,
-            }}
-          >
-            <span className={cx('kit-tag text-ink', s.tag)}>{tag}</span>
-          </div>
-        )}
-      </div>
+    <div
+      className={cx(
+        'relative grid shrink-0 place-items-center overflow-hidden rounded-[var(--radius-control)] bg-surface-2',
+        s.box,
+        className,
+      )}
+    >
+      {logoUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- served by our API, already sized
+        <img
+          src={logoUrl}
+          alt={name}
+          className="size-full object-contain"
+          loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : 'auto'}
+          decoding="async"
+        />
+      ) : (
+        <div
+          role="img"
+          aria-label={name}
+          className="grid size-full place-items-center bg-surface-3"
+        >
+          <span className={cx('kit-tag text-ink', s.tag)}>{tag}</span>
+        </div>
+      )}
     </div>
   );
 }
 
 /** Clan tag in kit lettering, e.g. [EFSC]. Always LTR, even inside Arabic text. */
 export function ClanTag({ tag, className }: { tag: string; className?: string }) {
-  return <span className={cx('kit-tag text-accent', className)}>[{tag}]</span>;
+  return <span className={cx('kit-tag text-ink-muted', className)}>[{tag}]</span>;
 }
 
 type AvatarSize = 'sm' | 'md' | 'lg' | 'xl';
@@ -129,11 +128,7 @@ export function RoleBadge({ role }: { role: ClanRole }) {
       </Chip>
     );
   if (role === 'co_leader')
-    return (
-      <Chip tone="blue" icon={<Star className="size-3.5" aria-hidden />}>
-        {t('co_leader')}
-      </Chip>
-    );
+    return <Chip icon={<Star className="size-3.5" aria-hidden />}>{t('co_leader')}</Chip>;
   return <Chip>{t('member')}</Chip>;
 }
 

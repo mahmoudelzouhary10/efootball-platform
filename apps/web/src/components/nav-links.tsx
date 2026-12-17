@@ -37,14 +37,13 @@ export function HeaderNav({ items }: { items: NavItem[] }) {
               href={item.href}
               aria-current={active ? 'page' : undefined}
               className={cx(
-                'relative rounded-lg px-3 py-2 text-sm transition',
-                active ? 'text-ink' : 'text-ink-muted hover:text-ink',
+                'relative rounded-lg px-3 py-2 text-sm font-medium transition',
+                active
+                  ? 'bg-surface-2 text-ink'
+                  : 'text-ink-muted hover:bg-surface-2 hover:text-ink',
               )}
             >
               {t(item.key)}
-              {active && (
-                <span className="absolute inset-x-3 -bottom-[13px] h-0.5 rounded-full bg-accent" />
-              )}
             </Link>
           </li>
         );
@@ -60,7 +59,7 @@ export function BottomNav({ items }: { items: NavItem[] }) {
   return (
     <nav
       aria-label={t('mobileNav')}
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <ul className="mx-auto flex max-w-md">
         {items.map((item) => {
@@ -72,8 +71,8 @@ export function BottomNav({ items }: { items: NavItem[] }) {
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
                 className={cx(
-                  'flex h-16 flex-col items-center justify-center gap-1 text-[0.7rem] transition',
-                  active ? 'text-accent' : 'text-ink-muted',
+                  'flex h-16 flex-col items-center justify-center gap-1 text-[0.7rem] font-semibold transition',
+                  active ? 'text-ink [&_svg]:text-accent' : 'text-ink-muted',
                 )}
               >
                 <Icon className="size-5" aria-hidden strokeWidth={active ? 2.25 : 1.75} />

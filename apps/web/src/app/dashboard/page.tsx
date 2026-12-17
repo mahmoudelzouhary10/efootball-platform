@@ -1,6 +1,7 @@
 import type { MyClanResponse, PlayerProfileResponse } from '@efp/contracts';
 import { Clock3, Shield, UserRoundPlus } from 'lucide-react';
-import { getFormatter, getTranslations } from '@/lib/copy';
+import { getTranslations } from '@/lib/copy';
+import { getFormatter } from '@/lib/time-server';
 import { Avatar, ClanTag, Country, Crest, GameIdStatus, RoleBadge } from '@/components/identity';
 import { buttonClass, Card, Chip, EmptyState, PageContainer } from '@/components/ui';
 import Link from 'next/link';
@@ -42,7 +43,7 @@ export default async function DashboardPage() {
         {!user.emailVerified && <ResendVerification />}
       </div>
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         {/* Player profile */}
         <Card>
           <h2 className="mb-4 text-lg font-semibold">{t('profileTitle')}</h2>
@@ -51,7 +52,7 @@ export default async function DashboardPage() {
               <div className="flex items-center gap-4">
                 <Avatar url={profile.avatarUrl} name={profile.displayName} size="lg" />
                 <div className="min-w-0">
-                  <p className="truncate font-display text-xl font-semibold">
+                  <p className="[overflow-wrap:anywhere] font-display text-xl font-semibold">
                     <bdi>{profile.displayName}</bdi>
                   </p>
                   <p className="text-sm text-ink-muted" dir="ltr">

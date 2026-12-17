@@ -1,5 +1,6 @@
 import type { PlayerProfileResponse } from '@efp/contracts';
-import { getFormatter, getTranslations } from '@/lib/copy';
+import { getTranslations } from '@/lib/copy';
+import { getFormatter } from '@/lib/time-server';
 import { Avatar, ClanTag, Country, Crest, GameIdStatus, RoleBadge } from '@/components/identity';
 import { buttonClass, Card, PageContainer } from '@/components/ui';
 import Link from 'next/link';
@@ -24,15 +25,11 @@ export default async function PlayerPage({ params }: Params) {
   return (
     <PageContainer>
       {/* Player card: the profile as a matchday graphic */}
-      <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-line bg-gradient-to-b from-surface-2 to-surface shadow-[var(--shadow-raise)]">
-        <div
-          aria-hidden
-          className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-accent/70 to-transparent"
-        />
+      <section className="hero-board">
         <div className="flex flex-col items-center gap-5 p-6 text-center sm:flex-row sm:items-center sm:gap-7 sm:p-8 sm:text-start">
           <Avatar url={player.avatarUrl} name={player.displayName} size="xl" />
           <div className="min-w-0 flex-1">
-            <h1 className="text-3xl font-bold sm:text-4xl">
+            <h1 className="text-4xl sm:text-5xl">
               <bdi>{player.displayName}</bdi>
             </h1>
             <p className="mt-1 text-ink-muted" dir="ltr">
@@ -58,7 +55,7 @@ export default async function PlayerPage({ params }: Params) {
         </div>
       </section>
 
-      <div className="mt-5 grid gap-5 md:grid-cols-2">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card>
           <h2 className="mb-3 text-sm font-semibold text-ink-muted">{t('gameId')}</h2>
           <p className="kit-tag text-2xl">{player.gameId}</p>
@@ -81,7 +78,7 @@ export default async function PlayerPage({ params }: Params) {
                 size="md"
               />
               <div className="min-w-0">
-                <p className="truncate font-display text-lg font-semibold group-hover:text-accent">
+                <p className="[overflow-wrap:anywhere] font-display text-lg font-semibold group-hover:text-accent">
                   <bdi>{player.clan.name}</bdi>
                 </p>
                 <div className="mt-1 flex items-center gap-2">

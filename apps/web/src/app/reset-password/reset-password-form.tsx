@@ -3,7 +3,7 @@
 import { PASSWORD_MAX, PASSWORD_MIN } from '@efp/contracts';
 import { useTranslations } from '@/lib/copy';
 import { useState, type FormEvent } from 'react';
-import { Alert, Button, Field } from '@/components/ui';
+import { Alert, Button, Field, buttonClass } from '@/components/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { apiPost } from '@/lib/api';
@@ -45,10 +45,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
     return (
       <div className="flex flex-col gap-4">
         <Alert tone="success">{t('success')}</Alert>
-        <Link
-          href="/login"
-          className="inline-flex h-11 items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-accent-ink"
-        >
+        <Link href="/login" className={buttonClass('primary', 'md')}>
           {t('toLogin')}
         </Link>
       </div>

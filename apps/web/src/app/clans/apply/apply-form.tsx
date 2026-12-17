@@ -66,7 +66,7 @@ export function ApplyForm() {
   const previewName = name || t('name');
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:items-start">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:items-start">
       <Card>
         <form onSubmit={onSubmit} className="flex flex-col gap-5" noValidate>
           {error && <Alert tone="error">{error}</Alert>}
@@ -150,10 +150,12 @@ export function ApplyForm() {
       {/* Live preview: how the clan will appear once approved. */}
       <aside aria-label={t('preview')} className="lg:sticky lg:top-24">
         <p className="mb-3 text-sm text-ink-muted">{t('preview')}</p>
-        <div className="flex flex-col items-center gap-4 rounded-[var(--radius-card)] border border-line bg-gradient-to-b from-surface-2 to-surface p-8 text-center">
+        <div className="flex flex-col items-center gap-4 rounded-[var(--radius-card)] bg-surface p-8 text-center">
           <Crest logoUrl={logoUrl} tag={previewTag} name={previewName} size="xl" />
           <div className="min-w-0 max-w-full">
-            <p className="truncate font-display text-2xl font-bold">{previewName}</p>
+            <p className="[overflow-wrap:anywhere] font-display text-2xl font-bold">
+              {previewName}
+            </p>
             <ClanTag tag={previewTag} className="text-sm" />
           </div>
           {description && <p className="line-clamp-3 text-sm text-ink-muted">{description}</p>}

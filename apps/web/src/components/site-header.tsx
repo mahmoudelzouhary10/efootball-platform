@@ -16,13 +16,13 @@ function navItems(user: MeResponse | null): NavItem[] {
   return items;
 }
 
-/** Platform mark: a small gold shield, echoing the clan crest. */
+/** Platform mark (placeholder until a brand is chosen, O-52). Chalk on graphite. */
 export function Mark({ className = 'size-8' }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 36" className={className} aria-hidden>
-      <path d="M16 1 31 5.5v16.6L16 35 1 22.1V5.5z" fill="var(--color-accent)" />
+      <path d="M16 1 31 5.5v16.6L16 35 1 22.1V5.5z" fill="var(--color-chalk)" />
       <path d="M16 6.5 26 9.6v11L16 29.4 6 20.6v-11z" fill="var(--color-bg)" />
-      <path d="M16 11.5 21 13v6l-5 4.4-5-4.4v-6z" fill="var(--color-accent)" />
+      <path d="M16 11.5 21 13v6l-5 4.4-5-4.4v-6z" fill="var(--color-chalk)" />
     </svg>
   );
 }
@@ -33,12 +33,12 @@ export async function SiteHeader({ user }: { user: MeResponse | null }) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-line/70 bg-bg/85 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-line bg-bg/95 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
           <div className="flex items-center gap-8">
             <Link href="/" aria-label={t('meta.appName')} className="flex items-center gap-2.5">
               <Mark />
-              <span className="hidden whitespace-nowrap font-display text-[1.05rem] font-semibold sm:inline">
+              <span className="hidden whitespace-nowrap font-display text-lg font-extrabold [font-stretch:88%] sm:inline">
                 {t('meta.appName')}
               </span>
             </Link>

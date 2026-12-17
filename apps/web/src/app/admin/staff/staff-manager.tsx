@@ -10,7 +10,8 @@ import {
   type StaffResponse,
 } from '@efp/contracts';
 import { Clock, ShieldCheck, ShieldOff, UserPlus } from 'lucide-react';
-import { useFormatter, useTranslations } from '@/lib/copy';
+import { useTranslations } from '@/lib/copy';
+import { useFormatter } from '@/components/time-zone';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '@/components/dialog';

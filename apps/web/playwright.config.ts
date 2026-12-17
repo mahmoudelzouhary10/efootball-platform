@@ -16,6 +16,9 @@ export default defineConfig({
   use: {
     baseURL: E2E.webUrl,
     trace: 'retain-on-failure',
+    // Every browser runs in UTC unless a test sets its own zone, so results don't depend on the
+    // machine's clock (GitHub runners are UTC; a developer laptop may not be).
+    timezoneId: 'UTC',
     // Uses the system Chrome locally; CI installs Playwright's Chromium.
     ...(process.env.CI ? {} : { channel: 'chrome' }),
   },

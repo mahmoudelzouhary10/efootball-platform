@@ -1,18 +1,21 @@
 @import 'tailwindcss';
 
 /*
- * Design tokens — "Floodlit night match".
+ * Design tokens: Direction D v2, "Competitive Arena" (O-1, approved 17 Dec 2026).
  *
- * Palette: a deep navy night (not black), floodlight-white text, trophy gold for primary
- * actions and honours, pitch green only for success/live, card red only for danger.
- * Type: Readex Pro (display, numbers, tags) + IBM Plex Sans Arabic (body). Both cover Arabic
- * and Latin, so AR and EN share one typographic voice.
- * Layout uses logical properties (ms-/me-/ps-/pe-/start-/end-) so RTL and LTR mirror exactly.
+ * Every colour has one meaning, and no state is shown by colour alone (word + icon):
+ *   chalk  = the primary action           accent (signal teal) = needs you, links, focus
+ *   gold   = honours, leader, official     success = confirmed, verified
+ *   danger = errors, destructive           warning = attention, deadlines, suspended
+ *   amber is reserved for "On air" (no broadcast screens yet, so it is not defined here).
+ * Type: Archivo (variable width) for headlines and numbers; IBM Plex Sans for text; IBM Plex
+ * Sans Arabic for user content in Arabic. Logical properties keep mixed-direction text safe.
  */
 @theme {
   /* Typography */
-  --font-sans: 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Readex Pro', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'IBM Plex Sans', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    'Archivo Variable', 'IBM Plex Sans Arabic', 'Arial Narrow', ui-sans-serif, system-ui, sans-serif;
 
   /* Type scale (1.25 ratio, 16px base) */
   --text-xs: 0.75rem;
@@ -25,33 +28,37 @@
   --text-4xl: 3.052rem;
   --text-5xl: 3.815rem;
 
-  /* Color — base */
-  --color-bg: #0e1420;
-  --color-surface: #151d2c;
-  --color-surface-2: #1c2638;
-  --color-surface-3: #243049;
-  --color-line: #2a3650;
-  --color-line-strong: #3a4866;
-  --color-ink: #f2f4f8;
-  --color-ink-muted: #9aa6bd;
-  --color-ink-faint: #8693ab; /* ≥ 4.5:1 on every surface */
+  /* Color — base: graphite ground, three surface steps (tone, not borders, separates them) */
+  --color-bg: #0b0d10;
+  --color-surface: #13161b;
+  --color-surface-2: #1a1e25;
+  --color-surface-3: #242932;
+  --color-line: #262b34;
+  --color-line-strong: #343b47;
+  --color-ink: #f3f5f1;
+  --color-ink-muted: #9aa2ae; /* ≥ 5.6:1 on every surface */
+  --color-ink-faint: #8f97a4; /* ≥ 4.9:1 on every surface */
 
   /* Color — meaning */
-  --color-accent: #e3b85c; /* trophy gold: primary action, leader, honours */
-  --color-accent-strong: #f0cd7d;
-  --color-accent-ink: #1d1606;
-  --color-success: #3dbe8b; /* pitch green */
-  --color-danger: #e5484d; /* card red */
-  --color-warning: #f0a44b; /* card amber */
-  --color-info: #7ab0ff;
+  --color-chalk: #f3f5f1; /* primary action */
+  --color-chalk-strong: #ffffff;
+  --color-chalk-ink: #0b0d10;
+  --color-accent: #34d1c3; /* signal teal: needs you, links, focus */
+  --color-accent-strong: #5fe0d4;
+  --color-accent-ink: #022320;
+  --color-gold: #e8c46a; /* honours, leader, official */
+  --color-success: #5ccf74;
+  --color-danger: #ff5c61;
+  --color-warning: #ff9b54;
+  --color-info: #34d1c3;
 
-  /* Radius: crest > card > control > chip */
-  --radius-card: 1rem;
+  /* Radius: panel > control > chip */
+  --radius-card: 0.875rem;
   --radius-control: 0.625rem;
 
-  /* Elevation: light from above (floodlights), never a grey drop shadow */
-  --shadow-raise: inset 0 1px 0 0 rgb(255 255 255 / 0.05), 0 10px 30px -12px rgb(3 6 12 / 0.8);
-  --shadow-glow: 0 0 0 1px rgb(227 184 92 / 0.35), 0 8px 30px -8px rgb(227 184 92 / 0.35);
+  /* No drop shadows: surfaces are separated by tone */
+  --shadow-raise: none;
+  --shadow-glow: 0 0 0 1px rgb(52 209 195 / 0.45);
 
   /* Motion */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -92,11 +99,7 @@
     min-height: 100dvh;
     font-family: var(--font-sans);
     line-height: 1.65;
-    /* Floodlight wash from the top of the stand. */
-    background:
-      radial-gradient(70rem 28rem at 50% -12rem, rgb(122 176 255 / 0.09), transparent 70%),
-      var(--color-bg);
-    background-attachment: fixed;
+    background: var(--color-bg);
   }
 
   h1,
@@ -104,8 +107,36 @@
   h3,
   h4 {
     font-family: var(--font-display);
-    line-height: 1.2;
+    line-height: 1.1;
     text-wrap: balance;
+  }
+
+  /* User content can be one unbroken word as long as the contract allows (24-character Game
+     IDs and display names, 32-character clan names). Wrap it only where it would otherwise
+     overflow, never truncate it. */
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  dd,
+  li,
+  td,
+  bdi,
+  label,
+  .kit-tag {
+    overflow-wrap: anywhere;
+  }
+
+  h1 {
+    font-weight: 800;
+    font-stretch: 88%;
+    letter-spacing: -0.01em;
+  }
+
+  h2 {
+    font-weight: 750;
+    font-stretch: 92%;
   }
 
   p {
@@ -113,12 +144,12 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 3px solid var(--color-accent);
     outline-offset: 2px;
   }
 
   ::selection {
-    background: rgb(227 184 92 / 0.35);
+    background: rgb(52 209 195 / 0.3);
   }
 
   input[type='email'],
@@ -139,11 +170,12 @@
 }
 
 @layer components {
-  /* Kit-lettering for clan tags: wide tracking, tabular figures. */
+  /* Clan TAG lettering: wide tracking, tabular figures. */
   .kit-tag {
     font-family: var(--font-display);
-    font-weight: 600;
-    letter-spacing: 0.12em;
+    font-weight: 700;
+    font-stretch: 80%;
+    letter-spacing: 0.08em;
     font-variant-numeric: tabular-nums;
     direction: ltr;
     unicode-bidi: isolate;
@@ -153,8 +185,22 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Shield silhouette used by clan crests. */
-  .crest-shape {
-    clip-path: polygon(50% 0%, 100% 12%, 100% 62%, 50% 100%, 0% 62%, 0% 12%);
+  /* Hero board: the D v2 matchday header. One platform treatment for every clan and player
+     (a chalk edge and a diagonal tone), never colours taken from a crest. */
+  .hero-board {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    background:
+      linear-gradient(90deg, var(--color-chalk) 0 4px, transparent 4px),
+      linear-gradient(105deg, #1f2632 0 58%, transparent 58%), var(--color-surface);
+  }
+
+  /* Scores and big numbers: Archivo at 66% width, tabular figures. */
+  .score {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-stretch: 66%;
+    font-variant-numeric: tabular-nums;
   }
 }

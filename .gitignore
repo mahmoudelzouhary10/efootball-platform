@@ -13,7 +13,9 @@ next-env.d.ts
 .e2e-mail.jsonl
 .e2e-owner.json
 .e2e-totp-steps.json
+.e2e-screens/
 test-results/
 playwright-report/
 var/
 .e2e-media/
+.p0206-compare/

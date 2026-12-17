@@ -2,23 +2,39 @@
 
 **Read this first in any new session.** It is the single place that says where the project stands. Update it at every meaningful milestone.
 
-- **Last updated:** 16 Dec 2026, evening, by Claude.
-- **Stage:** **Phase 01 merged into `main` (`c755122`).** Phase 02 is implemented for P02-01 to P02-05 on `feat/phase-02-identity-organizers-pwa`.
-  - **Phase 02 is not complete:** P02-06 (design rollout) waits for O-1.
-  - Not merged, not deployed.
-  - Three design directions for O-1 are on the `design/exploration` branch.
+- **Last updated:** 17 Dec 2026, by Claude.
+- **Stage:** **Phase 02 P02-01 to P02-05 merged into `main` (`1c6cd8c`, PR #2, O-124).** CI passed on `main`.
+  - **P02-06 (Direction D v2 on the existing screens) is implemented** on `feat/p02-06-design-rollout`, in its own draft PR. Not merged, not deployed.
+  - O-1 approved on 17 Dec 2026: Direction D v2 with the owner's corrections, applied on `design/exploration` (`design/d2`, not merged).
+  - Draft PR #3 (an earlier tracker update) is left untouched; this branch supersedes its content.
 - **Owner decisions approved on 16 Dec 2026:** O-4 (sequence), O-45 (pg-boss, after the transactional test passed), O-111 with O-40 and O-11 (governance Model A, MFA, owner role), O-8 (roles added progressively), and all 13 Phase 01 tasks.
 
 ## 1. Where things are
 
-| Item                  | Value                                                                                                                                 |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Production branch     | `main` at **`c755122`**: Phase 01 merged on 16 Dec 2026 (PR #1, merge commit), after every owner condition was checked. Not deployed. |
-| Implementation branch | `feat/phase-02-identity-organizers-pwa`, branched from `c755122`. Not merged, not deployed.                                           |
-| Documentation branch  | `docs/strategic-review` (fully contained in the implementation branch)                                                                |
-| Deployed              | Nothing. No paid service is active.                                                                                                   |
+| Item                  | Value                                                                                                                                                                                                       |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Production branch     | `main` at **`1c6cd8c`**: Phase 02 P02-01 to P02-05 merged on 17 Dec 2026 (PR #2, merge commit), after every O-124 condition was checked; CI passed on `main`. Phase 01 was `c755122` (PR #1). Not deployed. |
+| Implementation branch | `feat/p02-06-design-rollout`, from `1c6cd8c`. Draft PR, not merged, not deployed.                                                                                                                           |
+| Design branch         | `design/exploration`: directions A to D, D v2 and its corrections. Never merged.                                                                                                                            |
+| Documentation branch  | `docs/strategic-review` (fully contained in the implementation branch)                                                                                                                                      |
+| Deployed              | Nothing. No paid service is active.                                                                                                                                                                         |
 
 ## 2. Verified results
+
+**P02-06, 17 Dec 2026, from a clean checkout of `477e38d` (CI steps run locally in order):**
+
+| Check                                                                          | Result                                          |
+| ------------------------------------------------------------------------------ | ----------------------------------------------- |
+| `pnpm install --frozen-lockfile`, `format:check`, contracts build, `typecheck` | pass                                            |
+| Contracts unit                                                                 | 25 / 25                                         |
+| Web unit (7 new time-zone tests)                                               | 15 / 15                                         |
+| API unit and integration (real Postgres 16 + Redis 7)                          | 311 / 311 (27 files)                            |
+| Drizzle schema drift check                                                     | in sync (no schema change)                      |
+| e2e (built API + built web, Chrome, mobile and desktop)                        | 66 / 66 (56 existing + 10 new in `design.spec`) |
+
+- The first clean run had 2 failures, both the existing assertion "Happens on … UTC" in `recovery.spec`. This machine's clock is Europe/Istanbul, and times now follow the viewer's zone. The e2e browsers are now pinned to UTC unless a test sets its own zone. The assertion is unchanged, and the rerun passed 66/66.
+- After that run, one style fix (Game ID lettering width) was checked with `design.spec` (10/10) and goes through GitHub CI on the PR head.
+- Not verified: real phones (iPhone and Android installs, the virtual keyboard, low-end fonts) and Lighthouse.
 
 **Phase 02, 16 Dec 2026, at `16015fc`:**
 
@@ -83,7 +99,7 @@ Not verified here: the CI `docker-dev-env` job (no Docker in this workspace), Li
 | P02-03 PWA foundation                          | done                                                                                                                                | `16015fc`            |
 | P02-04 Game ID verification (O-5, O-18, O-122) | done. The live in-game challenge is built but **off** (`GAME_ID_LIVE_CHALLENGE_ENABLED=false`) until O-18 is confirmed in the game. | `06a3fc4`            |
 | P02-05 Organizer tiers (O-114, O-115)          | done. The platform-experience path is blocked until competitions exist (P03).                                                       | `d7fa742`, `4243094` |
-| P02-06 Design rollout                          | **blocked by O-1.** Three directions are in `design/exploration`.                                                                   | —                    |
+| P02-06 Design rollout (O-1)                    | done on `feat/p02-06-design-rollout`, draft PR. See `integration/p02-06.md`.                                                        | `4a4b1d3`, `477e38d` |
 
 ## 3. Phase 01 task status
 
@@ -109,7 +125,6 @@ Not verified here: the CI `docker-dev-env` job (no Docker in this workspace), Li
 - **Email is at least once:** a crash between the provider accepting a message and the delivery record can send it twice (the Message-ID lets receivers drop it).
 - **Search does not normalise Arabic** (alef forms, diacritics, ta marbuta): `أحمد` does not find `احمد`. Planned with multilingual search in P03.
 - **Names reject all Unicode format characters** (to stop direction spoofing). This also rejects the zero-width joiner and non-joiner, so some emoji sequences and Persian spellings cannot be used in names.
-- **Dates use the `en` locale** (12-hour clock); O-103's en-GB 24-hour default is not applied yet.
 - **No admin tool to reset another user's MFA.** A staff member who loses their phone and codes can still be **removed** at once: revoking a role needs nothing from them. They can't be **restored** except by a database script. The owner's own case is covered by `owner:recover`. Proposed fix: P02-01.
 - **Staff sign-in alerts compare browser and system only**, not location.
 - **Step-up and MFA are not offered to the future Flutter app** (bearer tokens, O-29) yet.
@@ -119,7 +134,7 @@ Not verified here: the CI `docker-dev-env` job (no Docker in this workspace), Li
   - A Game ID taken by a squatter can be re-verified or revoked after a conflict claim, but nothing releases it to the claimant (O-123).
   - Account sharing can't be detected.
   - Evidence recordings are links, not uploads.
-  - Times show in UTC.
+  - Times follow the viewer's zone (P02-06); the first page of a first visit renders in UTC, labelled, then refreshes once.
   - Eligibility (O-122) is enforced where it applies today (Verified and Official organizers). Competitions, rosters and rankings call `GameIdentityService.assertEligible` from Phase 03.
   - Web Push is Phase 04.
 - **MFA reset:** if one attacker controls both the password and the email inbox, the defences are the reviewer, the owner's notice and the 24-hour window.
@@ -132,17 +147,16 @@ Not verified here: the CI `docker-dev-env` job (no Docker in this workspace), Li
 
 ## 6. Outstanding decisions
 
-- **O-1:** choose a design direction (A Matchday, B Broadcast, C Clubhouse). This blocks P02-06.
-- **O-18:** confirm in the game what another player sees in User Details (team name, User ID) and the team-name length. Until then the live challenge stays off.
-- **New, O-123:** how to release a Game ID from a profile that doesn't own it after an upheld conflict.
-- **New, O-124:** whether to merge Phase 02 now without P02-06, or wait for P02-06.
+- **Decided 17 Dec 2026:** O-124 (merged separately), O-1 (Direction D v2 with corrections).
+- **Owner proposals pending approval:** O-123, O-125, O-126, O-127, O-128 (text in the decision register). Not implemented.
+- **Still open:** O-18 (in-game facts; the live challenge stays off), O-106 (spectator-source test), O-31 (named moderators).
 - **Before Phase 03:** O-16, O-13, O-9.
 
 ## 7. Next recommended action
 
-1. The owner chooses the design direction (O-1). P02-06 then follows.
-2. The owner confirms the in-game facts (O-18).
-3. With approval, the owner opens and merges the Phase 02 PR.
+1. The owner reviews the P02-06 draft PR and decides on merging it.
+2. The owner decides the pending proposals (O-123, O-125 to O-128) and confirms O-18 and O-106.
+3. Phase 03 starts only with the owner's explicit approval.
 
 ## 8. How to run Phase 01 locally
 
