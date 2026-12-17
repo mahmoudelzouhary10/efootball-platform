@@ -230,7 +230,9 @@ Competition operations follow matrix §5 (organizer and competition moderator **
    - the organizer's tier allows the size;
    - the clan is active;
    - the roster minimum can be met.
-     Requirements are shown before the user submits.
+
+   The requirements are shown before the user submits.
+
 2. `SELECT … FOR UPDATE` on the competition row. If `confirmed_count < capacity`, confirm and increment. Otherwise waitlist (if enabled) at the next position, or refuse with `COMPETITION_FULL`.
 3. A withdrawal before lock promotes the first waitlisted entry in the same transaction (audited).
 4. The unique partial indexes are the last line against duplicates. A violation maps to `ALREADY_REGISTERED`.
@@ -242,7 +244,8 @@ Competition operations follow matrix §5 (organizer and competition moderator **
 - `manual` (staff; each seed with a reason in the audit);
 - `rating` (later, P09);
 - `random_draw` (all unseeded).
-  Actual seeds are published before the draw.
+
+The actual seeds are published before the draw.
 
 **Reproducible draws:**
 
