@@ -1,4 +1,4 @@
-import type { MyClanResponse, PlayerProfileResponse } from '@efp/contracts';
+import type { MyClanResponse, OwnPlayerProfileResponse } from '@efp/contracts';
 import { Clock3, Shield, UserRoundPlus } from 'lucide-react';
 import { getTranslations } from '@/lib/copy';
 import { getFormatter } from '@/lib/time-server';
@@ -20,7 +20,7 @@ export default async function DashboardPage() {
   const user = await getCurrentUser();
   if (!user) return redirect('/login');
 
-  const profileRes = await serverGet<PlayerProfileResponse>('/me/player-profile');
+  const profileRes = await serverGet<OwnPlayerProfileResponse>('/me/player-profile');
   const profile = profileRes.ok ? profileRes.data : null;
   const clanRes = profile ? await serverGet<MyClanResponse>('/me/clan') : null;
   const myClan = clanRes?.ok ? clanRes.data : null;

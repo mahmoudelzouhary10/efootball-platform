@@ -173,8 +173,14 @@ test('longest Game ID, display name and username stay whole on 360, 390 and 430'
   for (const [w, h] of WIDTHS) {
     await page.setViewportSize({ width: w, height: h });
     await page.goto(`/players/${username}`);
-    await expectWhole(page, [displayName, username, gameId], `player@${w}`);
-    // The Game ID is copyable in full: selecting the element yields the exact stored value.
+    await expectWhole(page, [displayName, username], `player@${w}`);
+    // Public profiles show the verification status only (Game ID privacy, 17 Dec 2026).
+    expect(await page.content()).not.toContain(gameId);
+    await shot(page, `player-${w}`);
+
+    // The owner's own view keeps the full ID: whole, and copyable as the exact stored value.
+    await page.goto('/dashboard');
+    await expectWhole(page, [displayName, gameId], `dashboard@${w}`);
     const selected = await page.evaluate((id) => {
       const el = [...document.querySelectorAll('main *')].find(
         (e) => e.childElementCount === 0 && e.textContent === id,
@@ -186,10 +192,6 @@ test('longest Game ID, display name and username stay whole on 360, 390 and 430'
       return getSelection()!.toString();
     }, gameId);
     expect(selected).toBe(gameId);
-    await shot(page, `player-${w}`);
-
-    await page.goto('/dashboard');
-    await expectWhole(page, [displayName], `dashboard@${w}`);
     await shot(page, `dashboard-${w}`);
 
     await page.goto('/me/profile');

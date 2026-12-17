@@ -1,4 +1,4 @@
-import type { ClanDetailResponse, MyClanResponse, PlayerProfileResponse } from '@efp/contracts';
+import type { ClanDetailResponse, MyClanResponse, OwnPlayerProfileResponse } from '@efp/contracts';
 import { CalendarDays, ExternalLink, Users } from 'lucide-react';
 import { getTranslations } from '@/lib/copy';
 import { getFormatter } from '@/lib/time-server';
@@ -41,7 +41,7 @@ export default async function ClanPage({ params }: Params) {
   // Work out what the viewer can do here; the API re-checks every action.
   let viewer: Viewer = { kind: 'anonymous' };
   if (user) {
-    const profile = await serverGet<PlayerProfileResponse>('/me/player-profile');
+    const profile = await serverGet<OwnPlayerProfileResponse>('/me/player-profile');
     if (!profile.ok) viewer = { kind: 'no-profile' };
     else {
       const mine = await serverGet<MyClanResponse>('/me/clan');

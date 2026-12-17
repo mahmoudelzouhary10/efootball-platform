@@ -237,6 +237,8 @@
     "gameIdVerified": "ID verified",
     "gameIdUnverified": "ID not verified",
     "gameIdNotice": "Konami offers no official way to verify who owns an ID, so every ID shows as “not verified” until an admin checks it manually.",
+    "gameIdPrivate": "The ID itself is private. Others see only whether it is verified.",
+    "gameIdOwnerLink": "See or change your Game ID",
     "country": "Country",
     "joined": "Joined {date}",
     "clan": "Clan",

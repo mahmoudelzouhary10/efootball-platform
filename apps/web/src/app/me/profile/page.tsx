@@ -1,4 +1,4 @@
-import type { PlayerProfileResponse } from '@efp/contracts';
+import type { OwnPlayerProfileResponse } from '@efp/contracts';
 import { getTranslations } from '@/lib/copy';
 import { Alert, buttonClass, Card, PageContainer } from '@/components/ui';
 import Link from 'next/link';
@@ -16,7 +16,7 @@ export default async function ProfileEditPage() {
   const user = await getCurrentUser();
   if (!user) return redirect('/login');
 
-  const res = await serverGet<PlayerProfileResponse>('/me/player-profile');
+  const res = await serverGet<OwnPlayerProfileResponse>('/me/player-profile');
   const profile = res.ok ? res.data : null;
   const t = await getTranslations('profileForm');
 

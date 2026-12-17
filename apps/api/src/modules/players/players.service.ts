@@ -3,7 +3,8 @@ import {
   CreatePlayerProfileInput,
   ErrorCode,
   normalizeGameId,
-  PlayerProfileResponse,
+  OwnPlayerProfileResponse,
+  PublicPlayerProfileResponse,
   UpdatePlayerProfileInput,
 } from '@efp/contracts';
 import { and, eq, isNull } from 'drizzle-orm';
@@ -61,7 +62,10 @@ export class PlayersService {
     return row?.profile ?? null;
   }
 
-  async create(auth: AuthContext, input: CreatePlayerProfileInput): Promise<PlayerProfileResponse> {
+  async create(
+    auth: AuthContext,
+    input: CreatePlayerProfileInput,
+  ): Promise<OwnPlayerProfileResponse> {
     if (!auth.emailVerified) {
       throw new AppError(
         403,
@@ -100,10 +104,13 @@ export class PlayersService {
     } catch (err) {
       throw translateUnique(err);
     }
-    return (await this.publicProfile(auth.username))!;
+    return (await this.ownProfile(auth.username))!;
   }
 
-  async update(auth: AuthContext, input: UpdatePlayerProfileInput): Promise<PlayerProfileResponse> {
+  async update(
+    auth: AuthContext,
+    input: UpdatePlayerProfileInput,
+  ): Promise<OwnPlayerProfileResponse> {
     if (input.avatarMediaId)
       await this.media.assertOwned(input.avatarMediaId, auth.userId, 'avatar');
 
@@ -148,11 +155,26 @@ export class PlayersService {
     } catch (err) {
       throw translateUnique(err);
     }
-    return (await this.publicProfile(auth.username))!;
+    return (await this.ownProfile(auth.username))!;
   }
 
-  /** Public profile by username, including the current clan if any. */
-  async publicProfile(username: string): Promise<PlayerProfileResponse | null> {
+  /**
+   * Public profile by username, including the current clan if any. Built field by field so the
+   * Game ID can never reach it by accident: the public sees only whether it is verified.
+   */
+  async publicProfile(username: string): Promise<PublicPlayerProfileResponse | null> {
+    const row = await this.loadProfile(username);
+    return row ? toPublic(row) : null;
+  }
+
+  /** The owner's own profile, with the Game ID. Only for `/me` routes (the caller's own username). */
+  async ownProfile(username: string): Promise<OwnPlayerProfileResponse | null> {
+    const row = await this.loadProfile(username);
+    return row ? { ...toPublic(row), gameId: row.profile.gameId } : null;
+  }
+
+  /** Internal: one query for both projections. */
+  async loadProfile(username: string) {
     const [row] = await this.db
       .select({
         profile: playerProfiles,
@@ -171,30 +193,34 @@ export class PlayersService {
       )
       .leftJoin(clans, eq(clans.id, clanMemberships.clanId))
       .where(and(eq(users.username, username), eq(users.status, 'active')));
-    if (!row) return null;
-    const p = row.profile;
-    return {
-      id: p.id,
-      username: row.username,
-      displayName: p.displayName,
-      gameId: p.gameId,
-      gameIdVerified: p.gameIdVerifiedAt !== null,
-      countryCode: p.countryCode,
-      avatarUrl: mediaUrl(p.avatarMediaId),
-      bio: p.bio,
-      clan:
-        row.clanId && row.clanRole
-          ? {
-              id: row.clanId,
-              name: row.clanName!,
-              tag: row.clanTag!,
-              logoUrl: mediaUrl(row.clanLogo),
-              role: row.clanRole,
-            }
-          : null,
-      createdAt: p.createdAt.toISOString(),
-    };
+    return row ?? null;
   }
+}
+
+type ProfileRow = NonNullable<Awaited<ReturnType<PlayersService['loadProfile']>>>;
+
+function toPublic(row: ProfileRow): PublicPlayerProfileResponse {
+  const p = row.profile;
+  return {
+    id: p.id,
+    username: row.username,
+    displayName: p.displayName,
+    gameIdVerified: p.gameIdVerifiedAt !== null,
+    countryCode: p.countryCode,
+    avatarUrl: mediaUrl(p.avatarMediaId),
+    bio: p.bio,
+    clan:
+      row.clanId && row.clanRole
+        ? {
+            id: row.clanId,
+            name: row.clanName!,
+            tag: row.clanTag!,
+            logoUrl: mediaUrl(row.clanLogo),
+            role: row.clanRole,
+          }
+        : null,
+    createdAt: p.createdAt.toISOString(),
+  };
 }
 
 function translateUnique(err: unknown): unknown {

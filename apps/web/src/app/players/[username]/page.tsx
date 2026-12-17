@@ -1,4 +1,4 @@
-import type { PlayerProfileResponse } from '@efp/contracts';
+import type { PublicPlayerProfileResponse } from '@efp/contracts';
 import { getTranslations } from '@/lib/copy';
 import { getFormatter } from '@/lib/time-server';
 import { Avatar, ClanTag, Country, Crest, GameIdStatus, RoleBadge } from '@/components/identity';
@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Params) {
 export default async function PlayerPage({ params }: Params) {
   const { username } = await params;
   const [player, user] = await Promise.all([
-    serverGetOr404<PlayerProfileResponse>(`/players/${encodeURIComponent(username)}`),
+    serverGetOr404<PublicPlayerProfileResponse>(`/players/${encodeURIComponent(username)}`),
     getCurrentUser(),
   ]);
   const [t, format] = await Promise.all([getTranslations('player'), getFormatter()]);
@@ -58,10 +58,17 @@ export default async function PlayerPage({ params }: Params) {
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card>
           <h2 className="mb-3 text-sm font-semibold text-ink-muted">{t('gameId')}</h2>
-          <p className="kit-tag text-2xl">{player.gameId}</p>
-          <div className="mt-3">
-            <GameIdStatus verified={player.gameIdVerified} />
-          </div>
+          {/* Public profiles show the verification status only; the ID itself is never sent here. */}
+          <GameIdStatus verified={player.gameIdVerified} />
+          <p className="mt-3 text-sm text-ink-muted">{t('gameIdPrivate')}</p>
+          {isMe && (
+            <Link
+              href="/me/profile"
+              className="mt-2 inline-block text-sm text-accent underline-offset-4 hover:underline"
+            >
+              {t('gameIdOwnerLink')}
+            </Link>
+          )}
           {!player.gameIdVerified && (
             <p className="mt-3 text-xs text-ink-muted">{t('gameIdNotice')}</p>
           )}

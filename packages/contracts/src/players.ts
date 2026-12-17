@@ -62,11 +62,15 @@ export interface ClanSummary {
   logoUrl: string | null;
 }
 
-export interface PlayerProfileResponse {
+/**
+ * Public player profile: what anyone may see, signed in or not. It carries the verification
+ * status of the Game ID and never the ID itself (owner policy, 17 Dec 2026). The raw ID stays
+ * with its owner (`OwnPlayerProfileResponse`) and with reviewers inside their permission scope.
+ */
+export interface PublicPlayerProfileResponse {
   id: string;
   username: string;
   displayName: string;
-  gameId: string;
   /**
    * Ownership of the in-game ID has NOT been confirmed unless this is true.
    * Profiles are created unverified; verification is a separate, manual process.
@@ -77,6 +81,11 @@ export interface PlayerProfileResponse {
   bio: string | null;
   clan: (ClanSummary & { role: ClanRole }) | null;
   createdAt: string;
+}
+
+/** The signed-in owner's own profile (`/me/player-profile`): the public fields plus the Game ID. */
+export interface OwnPlayerProfileResponse extends PublicPlayerProfileResponse {
+  gameId: string;
 }
 
 export type ClanRole = 'leader' | 'co_leader' | 'member';

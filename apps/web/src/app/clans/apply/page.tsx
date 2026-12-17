@@ -1,4 +1,4 @@
-import type { MyClanResponse, PlayerProfileResponse } from '@efp/contracts';
+import type { MyClanResponse, OwnPlayerProfileResponse } from '@efp/contracts';
 import { getTranslations } from '@/lib/copy';
 import { Alert, buttonClass, PageContainer } from '@/components/ui';
 import Link from 'next/link';
@@ -16,7 +16,7 @@ export default async function ApplyPage() {
   if (!user) return redirect('/login');
 
   const t = await getTranslations('apply');
-  const profile = await serverGet<PlayerProfileResponse>('/me/player-profile');
+  const profile = await serverGet<OwnPlayerProfileResponse>('/me/player-profile');
   const myClan = profile.ok ? await serverGet<MyClanResponse>('/me/clan') : null;
 
   let blocker: { title: string; body: string; href: '/me/profile' | '/dashboard' } | null = null;

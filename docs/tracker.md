@@ -3,23 +3,35 @@
 **Read this first in any new session.** It is the single place that says where the project stands. Update it at every meaningful milestone.
 
 - **Last updated:** 17 Dec 2026, by Claude.
-- **Stage:** **Phase 02 P02-01 to P02-05 merged into `main` (`1c6cd8c`, PR #2, O-124).** CI passed on `main`.
-  - **P02-06 (Direction D v2 on the existing screens) is implemented** on `feat/p02-06-design-rollout`, in its own draft PR. Not merged, not deployed.
+- **Stage:** **Phase 02 complete on `main`.** P02-01 to P02-05 merged at `1c6cd8c` (PR #2, O-124); **P02-06 merged at `a9a80f2` (PR #4, 17 Dec 2026, owner's conditional approval, every condition checked first).** CI passed on `main` (`check` and `docker-dev-env`, e2e 83/83). Not deployed.
+  - **Game ID privacy** (owner policy, 17 Dec 2026: public profiles show the verification status only) is on `feat/game-id-privacy`, in its own **draft PR, not to be merged without approval**. See `integration/game-id-privacy.md`.
   - O-1 approved on 17 Dec 2026: Direction D v2 with the owner's corrections, applied on `design/exploration` (`design/d2`, not merged).
   - Draft PR #3 (an earlier tracker update) is left untouched; this branch supersedes its content.
 - **Owner decisions approved on 16 Dec 2026:** O-4 (sequence), O-45 (pg-boss, after the transactional test passed), O-111 with O-40 and O-11 (governance Model A, MFA, owner role), O-8 (roles added progressively), and all 13 Phase 01 tasks.
 
 ## 1. Where things are
 
-| Item                  | Value                                                                                                                                                                                                       |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Production branch     | `main` at **`1c6cd8c`**: Phase 02 P02-01 to P02-05 merged on 17 Dec 2026 (PR #2, merge commit), after every O-124 condition was checked; CI passed on `main`. Phase 01 was `c755122` (PR #1). Not deployed. |
-| Implementation branch | `feat/p02-06-design-rollout`, from `1c6cd8c`. Draft PR, not merged, not deployed.                                                                                                                           |
-| Design branch         | `design/exploration`: directions A to D, D v2 and its corrections. Never merged.                                                                                                                            |
-| Documentation branch  | `docs/strategic-review` (fully contained in the implementation branch)                                                                                                                                      |
-| Deployed              | Nothing. No paid service is active.                                                                                                                                                                         |
+| Item                  | Value                                                                                                                                                                                                                      |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Production branch     | `main` at **`a9a80f2`**: P02-06 merged on 17 Dec 2026 (PR #4, merge commit; its tree equals the tested `4d43643`). P02-01 to P02-05 were `1c6cd8c` (PR #2), Phase 01 `c755122` (PR #1). CI passed on `main`. Not deployed. |
+| Implementation branch | `feat/game-id-privacy`, from `a9a80f2`. Draft PR, not merged, not deployed.                                                                                                                                                |
+| Design branch         | `design/exploration`: directions A to D, D v2 and its corrections. Never merged.                                                                                                                                           |
+| Documentation branch  | `docs/strategic-review` (fully contained in the implementation branch)                                                                                                                                                     |
+| Deployed              | Nothing. No paid service is active.                                                                                                                                                                                        |
 
 ## 2. Verified results
+
+**Game ID privacy, 17 Dec 2026, on `feat/game-id-privacy` (local runs; the GitHub CI run on the PR head is the full check):**
+
+| Check                                                                               | Result                                         |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `format:check`, contracts build, `typecheck`, API build, drizzle check              | pass (no schema change)                        |
+| Contracts unit                                                                      | 25 / 25                                        |
+| Web unit                                                                            | 15 / 15                                        |
+| API unit and integration (5 new in `game-id-privacy.int`)                           | 316 / 316 (28 files)                           |
+| e2e: new `game-id-privacy.spec`, plus `long-values`, `verification`, `user-content` | 10 / 10 run (2 mobile-only skipped on desktop) |
+
+**P02-06 before merge, 17 Dec 2026, from a clean checkout of `4d43643`:** format, typecheck, contracts 25/25, web unit 15/15, API 311/311, drizzle clean, API build, **e2e 83/83**. GitHub CI on `4d43643` and on `main` `a9a80f2`: `check` and `docker-dev-env` both passed, e2e 83/83. Details in `integration/p02-06.md` (pre-merge checks).
 
 **P02-06, 17 Dec 2026, from a clean checkout of `477e38d` (CI steps run locally in order):**
 
@@ -92,14 +104,14 @@ Not verified here: the CI `docker-dev-env` job (no Docker in this workspace), Li
 
 ## 2b. Phase 02 task status
 
-| Task                                           | Status                                                                                                                              | Commit               |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| P02-01 MFA recovery (O-120)                    | done                                                                                                                                | `06a3fc4`            |
-| P02-02 English-only stage 2                    | done                                                                                                                                | `8001d32`            |
-| P02-03 PWA foundation                          | done                                                                                                                                | `16015fc`            |
-| P02-04 Game ID verification (O-5, O-18, O-122) | done. The live in-game challenge is built but **off** (`GAME_ID_LIVE_CHALLENGE_ENABLED=false`) until O-18 is confirmed in the game. | `06a3fc4`            |
-| P02-05 Organizer tiers (O-114, O-115)          | done. The platform-experience path is blocked until competitions exist (P03).                                                       | `d7fa742`, `4243094` |
-| P02-06 Design rollout (O-1)                    | done on `feat/p02-06-design-rollout`, draft PR. See `integration/p02-06.md`.                                                        | `4a4b1d3`, `477e38d` |
+| Task                                           | Status                                                                                                                              | Commit                 |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| P02-01 MFA recovery (O-120)                    | done                                                                                                                                | `06a3fc4`              |
+| P02-02 English-only stage 2                    | done                                                                                                                                | `8001d32`              |
+| P02-03 PWA foundation                          | done                                                                                                                                | `16015fc`              |
+| P02-04 Game ID verification (O-5, O-18, O-122) | done. The live in-game challenge is built but **off** (`GAME_ID_LIVE_CHALLENGE_ENABLED=false`) until O-18 is confirmed in the game. | `06a3fc4`              |
+| P02-05 Organizer tiers (O-114, O-115)          | done. The platform-experience path is blocked until competitions exist (P03).                                                       | `d7fa742`, `4243094`   |
+| P02-06 Design rollout (O-1)                    | done, **merged** (PR #4, `a9a80f2`). See `integration/p02-06.md`.                                                                   | `4a4b1d3` to `4d43643` |
 
 ## 3. Phase 01 task status
 
@@ -150,11 +162,11 @@ Not verified here: the CI `docker-dev-env` job (no Docker in this workspace), Li
 - **Decided 17 Dec 2026:** O-124 (merged separately), O-1 (Direction D v2 with corrections).
 - **Owner proposals pending approval:** O-123, O-125, O-126, O-127, O-128 (text in the decision register). Not implemented.
 - **Still open:** O-18 (in-game facts; the live challenge stays off), O-106 (spectator-source test), O-31 (named moderators).
-- **Before Phase 03:** O-16, O-13, O-9.
+- **Before Phase 03:** O-16, O-13, O-9. The decision package (options, recommendation, consequences) is in the Claude project, `claude/review/decisions/phase-03-decision-package.md`. Pending; nothing implemented.
 
 ## 7. Next recommended action
 
-1. The owner reviews the P02-06 draft PR and decides on merging it.
+1. The owner reviews the Game ID privacy draft PR and decides on merging it.
 2. The owner decides the pending proposals (O-123, O-125 to O-128) and confirms O-18 and O-106.
 3. Phase 03 starts only with the owner's explicit approval.
 
