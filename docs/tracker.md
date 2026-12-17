@@ -21,15 +21,17 @@
 
 ## 2. Verified results
 
-**Game ID privacy, 17 Dec 2026, on `feat/game-id-privacy` (local runs; the GitHub CI run on the PR head is the full check):**
+**Game ID privacy, 18 Dec 2026, on `feat/game-id-privacy` (PR #5; local runs, then GitHub CI on the PR head):**
 
-| Check                                                                               | Result                                         |
-| ----------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `format:check`, contracts build, `typecheck`, API build, drizzle check              | pass (no schema change)                        |
-| Contracts unit                                                                      | 25 / 25                                        |
-| Web unit                                                                            | 15 / 15                                        |
-| API unit and integration (5 new in `game-id-privacy.int`)                           | 316 / 316 (28 files)                           |
-| e2e: new `game-id-privacy.spec`, plus `long-values`, `verification`, `user-content` | 10 / 10 run (2 mobile-only skipped on desktop) |
+| Check                                                                  | Result                                                                                        |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `format:check`, contracts build, `typecheck`, API build, drizzle check | pass (no schema change)                                                                       |
+| Contracts unit                                                         | 25 / 25                                                                                       |
+| Web unit                                                               | 15 / 15                                                                                       |
+| API unit and integration (5 new in `game-id-privacy.int`)              | 316 / 316 (28 files)                                                                          |
+| e2e, full suite (built API + built web, Chrome)                        | 85 passed, 5 skipped (the 5 phone-width-only tests, skipped by design in the desktop project) |
+
+- The stronger e2e check (success, content type and page marker before the absence check) caught that the first RSC check read a 307 redirect; fixed. Mutation check: putting the ID back in the public projection fails the test.
 
 **P02-06 before merge, 17 Dec 2026, from a clean checkout of `4d43643`:** format, typecheck, contracts 25/25, web unit 15/15, API 311/311, drizzle clean, API build, **e2e 83/83**. GitHub CI on `4d43643` and on `main` `a9a80f2`: `check` and `docker-dev-env` both passed, e2e 83/83. Details in `integration/p02-06.md` (pre-merge checks).
 
