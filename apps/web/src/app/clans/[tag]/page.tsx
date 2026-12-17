@@ -1,6 +1,7 @@
 import type { ClanDetailResponse, MyClanResponse, PlayerProfileResponse } from '@efp/contracts';
 import { CalendarDays, ExternalLink, Users } from 'lucide-react';
-import { getFormatter, getTranslations } from '@/lib/copy';
+import { getTranslations } from '@/lib/copy';
+import { getFormatter } from '@/lib/time-server';
 import { cache } from 'react';
 import {
   Avatar,
@@ -58,16 +59,12 @@ export default async function ClanPage({ params }: Params) {
   return (
     <PageContainer>
       {/* Crest hero */}
-      <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-line bg-gradient-to-b from-surface-2 to-surface shadow-[var(--shadow-raise)]">
-        <div
-          aria-hidden
-          className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-accent/70 to-transparent"
-        />
+      <section className="hero-board">
         <div className="flex flex-col items-center gap-6 p-6 text-center sm:p-10 md:flex-row md:items-center md:text-start">
           <Crest logoUrl={clan.logoUrl} tag={clan.tag} name={clan.name} size="xl" priority />
           <div className="min-w-0 flex-1">
             <ClanTag tag={clan.tag} className="text-base" />
-            <h1 className="mt-1 text-3xl font-bold sm:text-5xl">
+            <h1 className="mt-1 text-4xl sm:text-5xl">
               <bdi>{clan.name}</bdi>
             </h1>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-ink-muted md:justify-start">

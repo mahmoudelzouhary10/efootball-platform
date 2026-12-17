@@ -8,7 +8,8 @@ import { ConfirmDialog } from '@/components/dialog';
 import { useStepUp } from '@/components/step-up';
 import { Alert, Button, Card, Chip, cx, Field, TextArea } from '@/components/ui';
 import { apiPost } from '@/lib/api';
-import { useFormatter, useTranslations } from '@/lib/copy';
+import { useTranslations } from '@/lib/copy';
+import { useFormatter } from '@/components/time-zone';
 import { useErrorText } from '@/lib/use-error-text';
 
 type Tab = 'applications' | 'organizers' | 'appeals';

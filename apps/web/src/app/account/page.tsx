@@ -5,7 +5,8 @@ import {
   type PlatformRoleName,
   type SessionsResponse,
 } from '@efp/contracts';
-import { getFormatter, getTranslations } from '@/lib/copy';
+import { getTranslations } from '@/lib/copy';
+import { getFormatter } from '@/lib/time-server';
 import { buttonClass, Card } from '@/components/ui';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';

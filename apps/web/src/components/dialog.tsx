@@ -55,7 +55,7 @@ export function ConfirmDialog({
       onClick={(e) => {
         if (e.target === ref.current && !loading) onClose();
       }}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-[var(--radius-card)] border border-line bg-surface p-0 text-ink shadow-[var(--shadow-raise)] backdrop:bg-black/60 backdrop:backdrop-blur-sm open:animate-[var(--animate-fade)]"
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-[var(--radius-card)] border border-line-strong bg-surface p-0 text-ink backdrop:bg-black/60 backdrop:backdrop-blur-sm open:animate-[var(--animate-fade)]"
     >
       <form
         method="dialog"

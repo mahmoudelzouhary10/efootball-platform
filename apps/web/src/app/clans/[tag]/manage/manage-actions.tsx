@@ -119,7 +119,7 @@ export function MemberActions({
                 setDialog('transfer');
               }}
             >
-              <Crown className="size-4 text-accent" aria-hidden />
+              <Crown className="size-4 text-gold" aria-hidden />
               {t('transfer')}
             </button>
           )}

@@ -10,12 +10,12 @@ export function ClanCard({ clan }: { clan: ClanCardResponse }) {
   return (
     <Link
       href={`/clans/${clan.tag}`}
-      className="group flex h-full gap-4 rounded-[var(--radius-card)] border border-line bg-surface p-4 transition hover:border-accent/50 hover:bg-surface-2 sm:p-5"
+      className="group flex h-full gap-4 rounded-[var(--radius-card)] bg-surface p-4 transition hover:-translate-y-0.5 hover:bg-surface-2 sm:p-5"
     >
       <Crest logoUrl={clan.logoUrl} tag={clan.tag} name={clan.name} size="md" />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="truncate text-lg font-semibold group-hover:text-accent">
+          <h2 className="truncate text-lg font-semibold group-hover:underline group-hover:underline-offset-4">
             <bdi>{clan.name}</bdi>
           </h2>
           <ClanTag tag={clan.tag} className="shrink-0 text-xs" />

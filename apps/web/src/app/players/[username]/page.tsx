@@ -1,5 +1,6 @@
 import type { PlayerProfileResponse } from '@efp/contracts';
-import { getFormatter, getTranslations } from '@/lib/copy';
+import { getTranslations } from '@/lib/copy';
+import { getFormatter } from '@/lib/time-server';
 import { Avatar, ClanTag, Country, Crest, GameIdStatus, RoleBadge } from '@/components/identity';
 import { buttonClass, Card, PageContainer } from '@/components/ui';
 import Link from 'next/link';
@@ -24,15 +25,11 @@ export default async function PlayerPage({ params }: Params) {
   return (
     <PageContainer>
       {/* Player card: the profile as a matchday graphic */}
-      <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-line bg-gradient-to-b from-surface-2 to-surface shadow-[var(--shadow-raise)]">
-        <div
-          aria-hidden
-          className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-accent/70 to-transparent"
-        />
+      <section className="hero-board">
         <div className="flex flex-col items-center gap-5 p-6 text-center sm:flex-row sm:items-center sm:gap-7 sm:p-8 sm:text-start">
           <Avatar url={player.avatarUrl} name={player.displayName} size="xl" />
           <div className="min-w-0 flex-1">
-            <h1 className="text-3xl font-bold sm:text-4xl">
+            <h1 className="text-4xl sm:text-5xl">
               <bdi>{player.displayName}</bdi>
             </h1>
             <p className="mt-1 text-ink-muted" dir="ltr">

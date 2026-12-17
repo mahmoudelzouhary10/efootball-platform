@@ -5,7 +5,8 @@ import type {
   MyClanResponse,
 } from '@efp/contracts';
 import { Inbox, MailOpen } from 'lucide-react';
-import { getFormatter, getTranslations } from '@/lib/copy';
+import { getTranslations } from '@/lib/copy';
+import { getFormatter } from '@/lib/time-server';
 import { Avatar, ClanTag, Crest, flagEmoji, RoleBadge } from '@/components/identity';
 import { Alert, buttonClass, Card, cx, EmptyState, PageContainer } from '@/components/ui';
 import Link from 'next/link';
@@ -103,9 +104,7 @@ export default async function ManageClanPage({ params, searchParams }: Props) {
                   <span
                     className={cx(
                       'rounded-full px-1.5 text-xs tabular',
-                      x === 'requests'
-                        ? 'bg-accent text-accent-ink'
-                        : 'bg-surface-3 text-ink-muted',
+                      x === 'requests' ? 'bg-surface-3 text-ink' : 'bg-surface-3 text-ink-muted',
                     )}
                   >
                     {counts[x]}

@@ -1,6 +1,7 @@
 import type { MyClanResponse, PlayerProfileResponse } from '@efp/contracts';
 import { Clock3, Shield, UserRoundPlus } from 'lucide-react';
-import { getFormatter, getTranslations } from '@/lib/copy';
+import { getTranslations } from '@/lib/copy';
+import { getFormatter } from '@/lib/time-server';
 import { Avatar, ClanTag, Country, Crest, GameIdStatus, RoleBadge } from '@/components/identity';
 import { buttonClass, Card, Chip, EmptyState, PageContainer } from '@/components/ui';
 import Link from 'next/link';

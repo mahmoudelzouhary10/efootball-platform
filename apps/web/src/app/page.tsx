@@ -15,7 +15,7 @@ function PitchLines() {
       preserveAspectRatio="xMidYMid slice"
       className="pointer-events-none absolute inset-0 size-full opacity-[0.09]"
     >
-      <g fill="none" stroke="#f2f4f8" strokeWidth="2">
+      <g fill="none" stroke="var(--color-chalk)" strokeWidth="2">
         <rect x="40" y="40" width="1120" height="520" />
         <line x1="600" y1="40" x2="600" y2="560" />
         <circle cx="600" cy="300" r="90" />
@@ -50,7 +50,7 @@ export default async function HomePage() {
         <PitchLines />
         <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:py-24 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:py-28">
           <div>
-            <h1 className="max-w-3xl text-[2.15rem] font-bold leading-[1.15] sm:text-5xl lg:text-[3.6rem]">
+            <h1 className="max-w-3xl text-[2.4rem] leading-[1.02] sm:text-5xl lg:text-[4rem]">
               {t('title')}
             </h1>
             <p className="mt-5 max-w-xl text-lg text-ink-muted">{t('subtitle')}</p>
@@ -126,7 +126,7 @@ export default async function HomePage() {
               <li key={clan.id} className="w-36 shrink-0 snap-start sm:w-auto">
                 <Link
                   href={`/clans/${clan.tag}`}
-                  className="group flex h-full flex-col items-center gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-4 text-center transition hover:border-accent/50"
+                  className="group flex h-full flex-col items-center gap-3 rounded-[var(--radius-card)] bg-surface p-4 text-center transition hover:-translate-y-0.5 hover:bg-surface-2"
                 >
                   <Crest logoUrl={clan.logoUrl} tag={clan.tag} name={clan.name} size="lg" />
                   <div className="min-w-0">
@@ -152,9 +152,7 @@ export default async function HomePage() {
           {steps.map((step, i) => (
             <li key={step.title} className="flex gap-4 bg-surface p-5 sm:flex-col sm:p-6">
               <div className="flex items-center gap-3">
-                <span className="font-display text-3xl font-bold text-accent/70 tabular">
-                  {i + 1}
-                </span>
+                <span className="score text-4xl text-ink-muted">{i + 1}</span>
                 <step.icon className="size-5 text-ink-muted" aria-hidden />
               </div>
               <div>

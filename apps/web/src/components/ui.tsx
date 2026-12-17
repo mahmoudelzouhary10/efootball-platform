@@ -7,9 +7,9 @@ import type {
 } from 'react';
 
 /**
- * Base components. Every screen composes these, so spacing, radius, colour and states stay
- * consistent. Variants encode meaning: gold = the primary action on a screen (one per view),
- * danger = destructive, secondary/ghost = everything else.
+ * Base components (Direction D v2). Every screen composes these, so spacing, radius, colour and
+ * states stay consistent. Variants encode meaning: chalk = the primary action on a screen (one
+ * per view), danger = destructive, secondary/ghost = everything else.
  */
 
 export function cx(...parts: (string | false | null | undefined)[]): string {
@@ -22,18 +22,18 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  primary:
-    'bg-accent text-accent-ink font-semibold hover:bg-accent-strong active:translate-y-px shadow-[0_6px_20px_-8px_rgb(227_184_92/0.6)]',
-  secondary: 'bg-surface-2 text-ink border border-line hover:border-line-strong hover:bg-surface-3',
+  primary: 'bg-chalk text-chalk-ink font-semibold hover:bg-chalk-strong active:translate-y-px',
+  secondary:
+    'bg-surface-2 text-ink border border-line-strong hover:bg-surface-3 active:translate-y-px',
   ghost: 'text-ink-muted hover:text-ink hover:bg-surface-2',
   danger: 'text-danger border border-danger/40 hover:bg-danger/10',
   success: 'bg-success/15 text-success border border-success/40 hover:bg-success/25 font-semibold',
 };
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
-  sm: 'h-9 px-3 text-sm gap-1.5',
-  md: 'h-11 px-5 text-sm gap-2',
-  lg: 'h-12 px-6 text-base gap-2',
+  sm: 'min-h-9 px-3 text-sm gap-1.5',
+  md: 'min-h-11 px-5 text-sm gap-2',
+  lg: 'min-h-12 px-6 text-base gap-2',
 };
 
 export const buttonClass = (
@@ -90,7 +90,7 @@ export function Spinner({ className = 'size-4' }: { className?: string }) {
 // ── form controls ───────────────────────────────────────────────────────────
 
 const CONTROL =
-  'w-full rounded-[var(--radius-control)] border bg-bg/70 px-3.5 text-base text-ink placeholder:text-ink-faint outline-none transition focus:border-accent focus:bg-bg';
+  'w-full rounded-[var(--radius-control)] border bg-surface-2 px-3.5 text-base text-ink placeholder:text-ink-faint transition focus:border-accent';
 
 interface FieldChrome {
   id: string;
@@ -221,12 +221,7 @@ export function Card({
   as?: 'section' | 'div' | 'article' | 'aside';
 }) {
   return (
-    <Tag
-      className={cx(
-        'rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-raise)] sm:p-6',
-        className,
-      )}
-    >
+    <Tag className={cx('rounded-[var(--radius-card)] bg-surface p-5 sm:p-6', className)}>
       {children}
     </Tag>
   );
@@ -247,9 +242,7 @@ export function SectionHeader({
   return (
     <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <Tag className={Tag === 'h1' ? 'text-3xl font-bold sm:text-4xl' : 'text-lg font-semibold'}>
-          {title}
-        </Tag>
+        <Tag className={Tag === 'h1' ? 'text-3xl sm:text-4xl' : 'text-xl'}>{title}</Tag>
         {description && <p className="mt-1 max-w-2xl text-sm text-ink-muted">{description}</p>}
       </div>
       {action}
@@ -281,10 +274,10 @@ export function PageContainer({
 type AlertTone = 'error' | 'success' | 'info' | 'warning';
 
 const ALERT_STYLES: Record<AlertTone, string> = {
-  error: 'border-danger/40 bg-danger/10 text-[#ffb3b5]',
-  success: 'border-success/40 bg-success/10 text-[#9be8c6]',
-  info: 'border-line bg-surface-2 text-ink',
-  warning: 'border-warning/40 bg-warning/10 text-[#ffd29e]',
+  error: 'border-transparent bg-danger/13 text-[#ffb3b5]',
+  success: 'border-transparent bg-success/13 text-[#b4ecc0]',
+  info: 'border-transparent bg-surface-2 text-ink',
+  warning: 'border-transparent bg-warning/13 text-[#ffd0ad]',
 };
 
 export function Alert({
@@ -323,11 +316,11 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-[var(--radius-card)] border border-dashed border-line px-6 py-12 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-[var(--radius-card)] bg-surface px-6 py-12 text-center">
       <div className="grid size-12 place-items-center rounded-full bg-surface-2 text-ink-muted">
         {icon}
       </div>
-      <p className="font-display text-lg font-semibold">{title}</p>
+      <p className="font-display text-lg font-bold">{title}</p>
       {description && <p className="max-w-md text-sm text-ink-muted">{description}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>
@@ -344,11 +337,11 @@ type ChipTone = 'neutral' | 'gold' | 'green' | 'red' | 'amber' | 'blue';
 
 const CHIP_TONES: Record<ChipTone, string> = {
   neutral: 'bg-surface-3 text-ink-muted',
-  gold: 'bg-accent/15 text-accent',
-  green: 'bg-success/15 text-success',
-  red: 'bg-danger/15 text-[#ff8f92]',
-  amber: 'bg-warning/15 text-warning',
-  blue: 'bg-info/15 text-info',
+  gold: 'bg-gold/14 text-gold',
+  green: 'bg-success/13 text-success',
+  red: 'bg-danger/13 text-[#ff8f92]',
+  amber: 'bg-warning/13 text-warning', // attention (orange). Amber is reserved for "On air".
+  blue: 'bg-accent/13 text-accent', // needs you
 };
 
 export function Chip({
@@ -363,7 +356,7 @@ export function Chip({
   return (
     <span
       className={cx(
-        'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium',
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold',
         CHIP_TONES[tone],
       )}
     >
@@ -378,7 +371,7 @@ export function AuthShell({ title, children }: { title: string; children: ReactN
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-6 px-4 pb-28 pt-10 sm:pt-16">
       <Card>
-        <h1 className="mb-6 text-2xl font-bold">{title}</h1>
+        <h1 className="mb-6 text-3xl">{title}</h1>
         {children}
       </Card>
     </div>

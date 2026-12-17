@@ -13,7 +13,8 @@ import { ConfirmDialog } from '@/components/dialog';
 import { useStepUp } from '@/components/step-up';
 import { Button, Card, Chip, cx, TextArea } from '@/components/ui';
 import { apiPost } from '@/lib/api';
-import { useFormatter, useTranslations } from '@/lib/copy';
+import { useTranslations } from '@/lib/copy';
+import { useFormatter } from '@/components/time-zone';
 import { useErrorText } from '@/lib/use-error-text';
 
 type Tab = 'verifications' | 'appeals' | 'conflicts';
@@ -117,7 +118,7 @@ export function ReviewQueue({
                         @{v.username}
                       </span>
                     </p>
-                    <Chip tone="gold">{tg(`method.${v.method}`)}</Chip>
+                    <Chip>{tg(`method.${v.method}`)}</Chip>
                   </div>
                   <dl className="grid gap-3 text-sm sm:grid-cols-3">
                     <div>

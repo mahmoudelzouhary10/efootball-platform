@@ -5,7 +5,8 @@ import { ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Alert, Button, Card } from '@/components/ui';
 import { apiPost } from '@/lib/api';
-import { useFormatter, useTranslations } from '@/lib/copy';
+import { useTranslations } from '@/lib/copy';
+import { useFormatter } from '@/components/time-zone';
 import { useErrorText } from '@/lib/use-error-text';
 
 /**

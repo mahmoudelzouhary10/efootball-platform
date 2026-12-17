@@ -2,7 +2,7 @@
 
 import { useTranslations } from '@/lib/copy';
 import { useEffect, useRef, useState } from 'react';
-import { Alert } from '@/components/ui';
+import { Alert, buttonClass } from '@/components/ui';
 import Link from 'next/link';
 import { apiPost } from '@/lib/api';
 import { useErrorText } from '@/lib/use-error-text';
@@ -33,10 +33,7 @@ export function VerifyEmail({ token }: { token: string | null }) {
   return (
     <div className="flex flex-col gap-4">
       <Alert tone="success">{t('success')}</Alert>
-      <Link
-        href="/account"
-        className="inline-flex h-11 items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-accent-ink"
-      >
+      <Link href="/account" className={buttonClass('primary', 'md')}>
         {t('continue')}
       </Link>
     </div>

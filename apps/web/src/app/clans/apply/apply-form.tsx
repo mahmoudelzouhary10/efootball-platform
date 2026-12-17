@@ -150,7 +150,7 @@ export function ApplyForm() {
       {/* Live preview: how the clan will appear once approved. */}
       <aside aria-label={t('preview')} className="lg:sticky lg:top-24">
         <p className="mb-3 text-sm text-ink-muted">{t('preview')}</p>
-        <div className="flex flex-col items-center gap-4 rounded-[var(--radius-card)] border border-line bg-gradient-to-b from-surface-2 to-surface p-8 text-center">
+        <div className="flex flex-col items-center gap-4 rounded-[var(--radius-card)] bg-surface p-8 text-center">
           <Crest logoUrl={logoUrl} tag={previewTag} name={previewName} size="xl" />
           <div className="min-w-0 max-w-full">
             <p className="truncate font-display text-2xl font-bold">{previewName}</p>

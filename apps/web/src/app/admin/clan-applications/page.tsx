@@ -5,7 +5,8 @@ import {
   type Page,
 } from '@efp/contracts';
 import { Inbox } from 'lucide-react';
-import { getFormatter, getTranslations } from '@/lib/copy';
+import { getTranslations } from '@/lib/copy';
+import { getFormatter } from '@/lib/time-server';
 import { notFound } from 'next/navigation';
 import { ClanTag, Crest } from '@/components/identity';
 import { buttonClass, Chip, cx, EmptyState, PageContainer, SectionHeader } from '@/components/ui';
@@ -89,7 +90,7 @@ export default async function ApplicationsQueuePage({
             <li key={app.id}>
               <Link
                 href={`/admin/clan-applications/${app.id}`}
-                className="group flex items-center gap-4 rounded-[var(--radius-card)] border border-line bg-surface p-4 transition hover:border-accent/50 sm:p-5"
+                className="group flex items-center gap-4 rounded-[var(--radius-card)] bg-surface p-4 transition hover:bg-surface-2 sm:p-5"
               >
                 <Crest logoUrl={app.logoUrl} tag={app.tag} name={app.name} size="md" />
                 <div className="min-w-0 flex-1">

@@ -2,7 +2,8 @@
 
 import type { SessionItem } from '@efp/contracts';
 import { Monitor, ShieldCheck } from 'lucide-react';
-import { useFormatter, useTranslations } from '@/lib/copy';
+import { useTranslations } from '@/lib/copy';
+import { useFormatter } from '@/components/time-zone';
 import { Alert, Button, Chip } from '@/components/ui';
 import { apiPost } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
@@ -28,7 +29,7 @@ export function SessionList({ items }: { items: SessionItem[] }) {
               <div>
                 <p className="flex flex-wrap items-center gap-2 font-medium">
                   {s.device}
-                  {s.current && <Chip tone="gold">{t('current')}</Chip>}
+                  {s.current && <Chip tone="green">{t('current')}</Chip>}
                   {s.mfaVerified && (
                     <Chip tone="green" icon={<ShieldCheck className="size-3.5" aria-hidden />}>
                       {t('withCode')}

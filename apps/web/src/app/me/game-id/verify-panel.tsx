@@ -12,7 +12,8 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { Alert, Button, Card, Chip, Field, TextArea } from '@/components/ui';
 import { apiPost, apiUploadImage } from '@/lib/api';
-import { useFormatter, useTranslations } from '@/lib/copy';
+import { useTranslations } from '@/lib/copy';
+import { useFormatter } from '@/components/time-zone';
 import { useErrorText } from '@/lib/use-error-text';
 
 const OPEN = ['awaiting_player', 'submitted'];

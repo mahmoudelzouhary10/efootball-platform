@@ -1,3 +1,4 @@
+import { createFormatter, type Formatter } from './time';
 import messages from '@/messages/en.json';
 
 /**
@@ -108,26 +109,14 @@ export async function getTranslations(namespace?: string): Promise<Translator> {
 }
 
 /**
- * Dates and times, en-GB with a 24-hour clock (O-103). Always in UTC and labelled, so the
- * server and the browser render the same text (no hydration mismatch) and nobody misreads a
- * match time. Per-user time zones arrive with match scheduling.
+ * Dates and times outside a request (tests, build time): UTC, labelled. Screens use the
+ * viewer's zone: `getFormatter` from `@/lib/time-server` (server components) and
+ * `useFormatter` from `@/components/time-zone` (client components).
  */
-export interface Formatter {
-  dateTime(date: Date | number, options?: Intl.DateTimeFormatOptions): string;
-}
+export type { Formatter } from './time';
 
-const formatter: Formatter = {
-  dateTime(date, options = { dateStyle: 'medium' }) {
-    const text = new Intl.DateTimeFormat('en-GB', {
-      ...options,
-      hourCycle: options.timeStyle || options.hour ? 'h23' : undefined,
-      timeZone: 'UTC',
-    }).format(date);
-    return options.timeStyle || options.hour ? `${text} UTC` : text;
-  },
-};
-
-export const useFormatter = (): Formatter => formatter;
+const utc = createFormatter('UTC');
+export const useFormatter = (): Formatter => utc;
 export async function getFormatter(): Promise<Formatter> {
-  return formatter;
+  return utc;
 }

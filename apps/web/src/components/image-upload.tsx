@@ -64,13 +64,17 @@ export function ImageUpload({
             'relative grid size-20 shrink-0 place-items-center overflow-hidden border bg-surface-2 text-ink-faint',
             shape === 'circle'
               ? 'rounded-full border-line-strong'
-              : 'crest-shape border-transparent',
+              : 'rounded-[var(--radius-control)] border-transparent',
             shown && 'ring-2 ring-danger',
           )}
         >
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element -- our processed upload
-            <img src={preview} alt="" className="size-full object-cover" />
+            <img
+              src={preview}
+              alt=""
+              className={cx('size-full', shape === 'circle' ? 'object-cover' : 'object-contain')}
+            />
           ) : (
             <ImagePlus className="size-7" aria-hidden />
           )}

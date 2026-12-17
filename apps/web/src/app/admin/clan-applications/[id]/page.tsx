@@ -1,6 +1,7 @@
 import type { AdminClanApplicationResponse } from '@efp/contracts';
 import { CircleCheck, CircleX, ExternalLink, Mail } from 'lucide-react';
-import { getFormatter, getTranslations } from '@/lib/copy';
+import { getTranslations } from '@/lib/copy';
+import { getFormatter } from '@/lib/time-server';
 import { notFound } from 'next/navigation';
 import { Avatar, ClanTag, Country, Crest } from '@/components/identity';
 import { buttonClass, Card, Chip, PageContainer } from '@/components/ui';
