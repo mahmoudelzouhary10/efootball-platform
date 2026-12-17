@@ -15,7 +15,7 @@ export function ClanCard({ clan }: { clan: ClanCardResponse }) {
       <Crest logoUrl={clan.logoUrl} tag={clan.tag} name={clan.name} size="md" />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="truncate text-lg font-semibold group-hover:underline group-hover:underline-offset-4">
+          <h2 className="[overflow-wrap:anywhere] text-lg font-semibold group-hover:underline group-hover:underline-offset-4">
             <bdi>{clan.name}</bdi>
           </h2>
           <ClanTag tag={clan.tag} className="shrink-0 text-xs" />

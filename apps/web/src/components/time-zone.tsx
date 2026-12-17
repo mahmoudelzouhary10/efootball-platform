@@ -6,6 +6,9 @@ import { createFormatter, isValidTimeZone, TZ_COOKIE, type Formatter } from '@/l
 
 const ZoneContext = createContext('UTC');
 
+/** One refresh per page load at most, even if the browser refuses the cookie (no loop). */
+let refreshed = false;
+
 /**
  * Renders client components in the same zone the server used (no hydration mismatch). On the
  * first visit the server doesn't know the zone yet: the browser stores it in a functional
@@ -15,9 +18,12 @@ export function TimeZoneProvider({ zone, children }: { zone: string; children: R
   const router = useRouter();
   useEffect(() => {
     const browser = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (!isValidTimeZone(browser) || browser === zone) return;
+    if (refreshed || !isValidTimeZone(browser) || browser === zone) return;
     const secure = location.protocol === 'https:' ? '; Secure' : '';
     document.cookie = `${TZ_COOKIE}=${encodeURIComponent(browser)}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+    refreshed = true;
+    // A soft refresh: server components re-render with the zone; client state, typed input and
+    // focus are kept, and nothing is submitted again.
     router.refresh();
   }, [zone, router]);
   return <ZoneContext.Provider value={zone}>{children}</ZoneContext.Provider>;

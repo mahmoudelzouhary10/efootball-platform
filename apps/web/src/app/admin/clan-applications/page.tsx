@@ -95,12 +95,12 @@ export default async function ApplicationsQueuePage({
                 <Crest logoUrl={app.logoUrl} tag={app.tag} name={app.name} size="md" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="truncate font-display text-lg font-semibold group-hover:text-accent">
+                    <p className="[overflow-wrap:anywhere] font-display text-lg font-semibold group-hover:text-accent">
                       <bdi>{app.name}</bdi>
                     </p>
                     <ClanTag tag={app.tag} className="text-xs" />
                   </div>
-                  <p className="mt-0.5 truncate text-sm text-ink-muted">
+                  <p className="mt-0.5 [overflow-wrap:anywhere] text-sm text-ink-muted">
                     {app.applicant.displayName}{' '}
                     <span dir="ltr" className="text-ink-faint">
                       @{app.applicant.username}

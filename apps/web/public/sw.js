@@ -14,7 +14,9 @@
  *
  * Web Push (Phase 04) adds `push` and `notificationclick` listeners here; nothing else changes.
  */
-const VERSION = 'v1';
+// v2 (P02-06): the offline page was restyled. A new version makes existing installs fetch it
+// again; activation then deletes the v1 caches (including the old offline document).
+const VERSION = 'v2';
 const STATIC_CACHE = `efp-static-${VERSION}`;
 const OFFLINE_CACHE = `efp-offline-${VERSION}`;
 const OFFLINE_URL = '/offline.html';

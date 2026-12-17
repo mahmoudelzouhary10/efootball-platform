@@ -130,7 +130,7 @@ export default async function HomePage() {
                 >
                   <Crest logoUrl={clan.logoUrl} tag={clan.tag} name={clan.name} size="lg" />
                   <div className="min-w-0">
-                    <p className="truncate font-display font-semibold group-hover:text-accent">
+                    <p className="[overflow-wrap:anywhere] font-display font-semibold group-hover:text-accent">
                       <bdi>{clan.name}</bdi>
                     </p>
                     <ClanTag tag={clan.tag} className="text-xs" />

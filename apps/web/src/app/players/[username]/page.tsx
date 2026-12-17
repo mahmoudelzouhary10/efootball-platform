@@ -55,7 +55,7 @@ export default async function PlayerPage({ params }: Params) {
         </div>
       </section>
 
-      <div className="mt-5 grid gap-5 md:grid-cols-2">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card>
           <h2 className="mb-3 text-sm font-semibold text-ink-muted">{t('gameId')}</h2>
           <p className="kit-tag text-2xl">{player.gameId}</p>
@@ -78,7 +78,7 @@ export default async function PlayerPage({ params }: Params) {
                 size="md"
               />
               <div className="min-w-0">
-                <p className="truncate font-display text-lg font-semibold group-hover:text-accent">
+                <p className="[overflow-wrap:anywhere] font-display text-lg font-semibold group-hover:text-accent">
                   <bdi>{player.clan.name}</bdi>
                 </p>
                 <div className="mt-1 flex items-center gap-2">

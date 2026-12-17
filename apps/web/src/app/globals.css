@@ -111,6 +111,23 @@
     text-wrap: balance;
   }
 
+  /* User content can be one unbroken word as long as the contract allows (24-character Game
+     IDs and display names, 32-character clan names). Wrap it only where it would otherwise
+     overflow, never truncate it. */
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  dd,
+  li,
+  td,
+  bdi,
+  label,
+  .kit-tag {
+    overflow-wrap: anywhere;
+  }
+
   h1 {
     font-weight: 800;
     font-stretch: 88%;

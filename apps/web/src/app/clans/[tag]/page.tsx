@@ -100,7 +100,7 @@ export default async function ClanPage({ params }: Params) {
         </div>
       </section>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
         <Card className="self-start">
           <h2 className="mb-3 text-sm font-semibold text-ink-muted">{t('about')}</h2>
           <p dir="auto" className="whitespace-pre-line leading-relaxed">
@@ -122,8 +122,8 @@ export default async function ClanPage({ params }: Params) {
                 >
                   <Avatar url={m.avatarUrl} name={m.displayName} size="md" />
                   <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-2 truncate font-medium">
-                      <span className="truncate">
+                    <p className="flex flex-wrap items-center gap-x-2 font-medium">
+                      <span className="min-w-0 [overflow-wrap:anywhere]">
                         <bdi>{m.displayName}</bdi>
                       </span>
                       <span
@@ -133,7 +133,7 @@ export default async function ClanPage({ params }: Params) {
                         {flagEmoji(m.countryCode)}
                       </span>
                     </p>
-                    <p className="truncate text-xs text-ink-muted" dir="ltr">
+                    <p className="text-xs text-ink-muted [overflow-wrap:anywhere]" dir="ltr">
                       @{m.username}
                     </p>
                   </div>
