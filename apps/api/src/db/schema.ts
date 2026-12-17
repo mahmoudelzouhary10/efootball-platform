@@ -90,6 +90,8 @@ export const AUTH_TOKEN_PURPOSES = [
   'email_verification',
   'password_reset',
   'mfa_challenge',
+  'mfa_reset_confirm',
+  'mfa_reset_cancel',
 ] as const;
 export type AuthTokenPurpose = (typeof AUTH_TOKEN_PURPOSES)[number];
 
@@ -111,7 +113,7 @@ export const authTokens = pgTable(
     index('ix_auth_tokens_user_purpose').on(t.userId, t.purpose),
     check(
       'ck_auth_tokens_purpose',
-      sql`${t.purpose} IN ('email_verification', 'password_reset', 'mfa_challenge')`,
+      sql`${t.purpose} IN ('email_verification', 'password_reset', 'mfa_challenge', 'mfa_reset_confirm', 'mfa_reset_cancel')`,
     ),
   ],
 );
@@ -288,6 +290,66 @@ export const auditLogs = pgTable(
  * One anchor per UTC day: the chain head emailed to the owner. The email is the copy outside the
  * database; this row records that it was made and which job delivered it, for monitoring.
  */
+export type MfaResetStatus =
+  | 'awaiting_email'
+  | 'pending_review'
+  | 'approved'
+  | 'completed'
+  | 'rejected'
+  | 'cancelled'
+  | 'expired';
+
+/**
+ * Human-reviewed two-step resets (P02-01, O-120).
+ * Only the account holder can open one, right after entering the password; the email link
+ * confirms control of the account's address. A reviewer approves with a reason, then the reset
+ * waits `executes_at` (a cancellation window) before factors, sessions and roles are removed.
+ * At most one open request per account. Owned by the governance module.
+ */
+export const mfaResetRequests = pgTable(
+  'mfa_reset_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: text('status').$type<MfaResetStatus>().notNull().default('awaiting_email'),
+    statement: text('statement').notNull(),
+    createdAt: createdAt(),
+    emailConfirmedAt: timestamp('email_confirmed_at', { withTimezone: true }),
+    decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'restrict' }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionReason: text('decision_reason'),
+    executesAt: timestamp('executes_at', { withTimezone: true }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    /** Roles removed by the reset (staff). Kept for the record; regranting is a normal appointment. */
+    removedRoles: jsonb('removed_roles').$type<string[]>(),
+  },
+  (t) => [
+    check(
+      'ck_mfa_reset_status',
+      sql`${t.status} IN ('awaiting_email', 'pending_review', 'approved', 'completed', 'rejected', 'cancelled', 'expired')`,
+    ),
+    check('ck_mfa_reset_statement', sql`char_length(${t.statement}) BETWEEN 20 AND 1000`),
+    check(
+      'ck_mfa_reset_decided',
+      sql`${t.status} NOT IN ('approved', 'completed', 'rejected') OR (${t.decidedBy} IS NOT NULL AND ${t.decisionReason} IS NOT NULL)`,
+    ),
+    check(
+      'ck_mfa_reset_window',
+      sql`${t.status} NOT IN ('approved', 'completed') OR ${t.executesAt} > ${t.decidedAt}`,
+    ),
+    check('ck_mfa_reset_not_self', sql`${t.decidedBy} IS NULL OR ${t.decidedBy} <> ${t.userId}`),
+    uniqueIndex('uq_mfa_reset_open')
+      .on(t.userId)
+      .where(sql`${t.status} IN ('awaiting_email', 'pending_review', 'approved')`),
+    index('ix_mfa_reset_due')
+      .on(t.executesAt)
+      .where(sql`${t.status} = 'approved'`),
+  ],
+);
+
 export const auditAnchors = pgTable('audit_anchors', {
   day: date('day', { mode: 'string' }).primaryKey(),
   seq: bigint('seq', { mode: 'number' }).notNull(),
@@ -327,7 +389,12 @@ export const emailDeliveries = pgTable(
 
 // ── media ───────────────────────────────────────────────────────────────────
 
-export const MEDIA_KINDS = ['clan_logo', 'avatar'] as const;
+/**
+ * `verification_evidence` is private: never served by the public media route, only through the
+ * verification module to the player and its reviewers (P02-04).
+ */
+export const MEDIA_KINDS = ['clan_logo', 'avatar', 'verification_evidence'] as const;
+export const PRIVATE_MEDIA_KINDS: readonly string[] = ['verification_evidence'];
 export type MediaKind = (typeof MEDIA_KINDS)[number];
 
 /** Uploaded images. Files are always re-encoded server-side; the original upload is never stored. */
@@ -347,7 +414,7 @@ export const media = pgTable(
   (t) => [
     uniqueIndex('uq_media_storage_key').on(t.storageKey),
     index('ix_media_owner').on(t.ownerUserId),
-    check('ck_media_kind', sql`${t.kind} IN ('clan_logo', 'avatar')`),
+    check('ck_media_kind', sql`${t.kind} IN ('clan_logo', 'avatar', 'verification_evidence')`),
     check('ck_media_size', sql`${t.byteSize} > 0 AND ${t.width} > 0 AND ${t.height} > 0`),
   ],
 );
@@ -370,8 +437,9 @@ export const playerProfiles = pgTable(
     avatarMediaId: uuid('avatar_media_id').references(() => media.id, { onDelete: 'set null' }),
     bio: text('bio'),
     /**
-     * Ownership verification of the in-game ID. Null = not verified (the default).
-     * Kept separate from registration because Konami offers no verification API.
+     * Mirror of the current game identity being Verified (game_identities). Written only by the
+     * verification module, in the same transaction as the status change, so profile and clan
+     * pages can read it cheaply. Null = not verified (the default). Konami offers no API.
      */
     gameIdVerifiedAt: timestamp('game_id_verified_at', { withTimezone: true }),
     gameIdVerifiedBy: uuid('game_id_verified_by').references(() => users.id, {
@@ -581,5 +649,378 @@ export const clanJoinRequests = pgTable(
       sql`${t.status} IN ('pending', 'approved', 'rejected', 'cancelled')`,
     ),
     check('ck_join_request_message', sql`${t.message} IS NULL OR char_length(${t.message}) <= 280`),
+  ],
+);
+
+// ── Game ID verification (P02-04, O-5, O-18, O-122). Owned by the verification module. ──
+
+export const GAME_IDENTITY_STATUSES = [
+  'unverified',
+  'pending_verification',
+  'verified',
+  'rejected',
+  'verification_revoked',
+  'reverification_required',
+] as const;
+export type GameIdentityStatus = (typeof GAME_IDENTITY_STATUSES)[number];
+
+/**
+ * Every Game ID a profile has ever claimed, one row per claim period. The current one has
+ * `superseded_at` NULL. Changing the Game ID closes the row (keeping its status and history)
+ * and opens a new one, so a past match can always point at the identity used at the time.
+ */
+export const gameIdentities = pgTable(
+  'game_identities',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    playerProfileId: uuid('player_profile_id')
+      .notNull()
+      .references(() => playerProfiles.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    gameId: text('game_id').notNull(),
+    gameIdNormalized: text('game_id_normalized').notNull(),
+    status: text('status').$type<GameIdentityStatus>().notNull().default('unverified'),
+    createdAt: createdAt(),
+    statusChangedAt: timestamp('status_changed_at', { withTimezone: true }).notNull().defaultNow(),
+    verifiedAt: timestamp('verified_at', { withTimezone: true }),
+    verifiedBy: uuid('verified_by').references(() => users.id, { onDelete: 'set null' }),
+    supersededAt: timestamp('superseded_at', { withTimezone: true }),
+  },
+  (t) => [
+    check(
+      'ck_game_identity_status',
+      sql`${t.status} IN ('unverified', 'pending_verification', 'verified', 'rejected', 'verification_revoked', 'reverification_required')`,
+    ),
+    check('ck_game_identity_id', sql`${t.gameIdNormalized} ~ '^[A-Z0-9]{4,24}$'`),
+    // One current identity per profile.
+    uniqueIndex('uq_game_identity_current')
+      .on(t.playerProfileId)
+      .where(sql`${t.supersededAt} IS NULL`),
+    // No two active claims on the same Game ID, ever (O-5).
+    uniqueIndex('uq_game_identity_active_claim')
+      .on(t.gameIdNormalized)
+      .where(
+        sql`${t.supersededAt} IS NULL AND ${t.status} IN ('pending_verification', 'verified', 'reverification_required')`,
+      ),
+    index('ix_game_identity_user').on(t.userId),
+    index('ix_game_identity_game_id').on(t.gameIdNormalized),
+  ],
+);
+
+/** Append-only history of every status change, with who and why. */
+export const gameIdentityEvents = pgTable(
+  'game_identity_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    identityId: uuid('identity_id')
+      .notNull()
+      .references(() => gameIdentities.id, { onDelete: 'cascade' }),
+    fromStatus: text('from_status').$type<GameIdentityStatus>(),
+    toStatus: text('to_status').$type<GameIdentityStatus>().notNull(),
+    actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+    reason: text('reason'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('ix_game_identity_event').on(t.identityId, t.createdAt)],
+);
+
+export const VERIFICATION_METHODS = ['live_challenge', 'recording', 'live_call'] as const;
+export type VerificationMethod = (typeof VERIFICATION_METHODS)[number];
+export type VerificationRequestStatus =
+  'awaiting_player' | 'submitted' | 'approved' | 'rejected' | 'expired' | 'cancelled';
+export type AppealStatus = 'open' | 'upheld' | 'overturned';
+
+/**
+ * One verification attempt: a single-use challenge code, the method, the evidence and the
+ * decision with its reason.
+ */
+export const gameIdVerifications = pgTable(
+  'game_id_verifications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    identityId: uuid('identity_id')
+      .notNull()
+      .references(() => gameIdentities.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    method: text('method').$type<VerificationMethod>().notNull(),
+    /** The identity status before this request, restored if it expires or is cancelled. */
+    previousStatus: text('previous_status').$type<GameIdentityStatus>().notNull(),
+    challengeCode: text('challenge_code').notNull(),
+    status: text('status').$type<VerificationRequestStatus>().notNull().default('awaiting_player'),
+    createdAt: createdAt(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }),
+    /** Supporting material only. Never proof by itself. Reviewer-only. */
+    evidenceMediaIds: jsonb('evidence_media_ids').$type<string[]>().notNull().default([]),
+    recordingUrl: text('recording_url'),
+    playerNote: text('player_note'),
+    decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'restrict' }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionReason: text('decision_reason'),
+  },
+  (t) => [
+    check(
+      'ck_verification_method',
+      sql`${t.method} IN ('live_challenge', 'recording', 'live_call')`,
+    ),
+    check(
+      'ck_verification_status',
+      sql`${t.status} IN ('awaiting_player', 'submitted', 'approved', 'rejected', 'expired', 'cancelled')`,
+    ),
+    check(
+      'ck_verification_decided',
+      sql`${t.status} NOT IN ('approved', 'rejected') OR (${t.decidedBy} IS NOT NULL AND ${t.decisionReason} IS NOT NULL)`,
+    ),
+    check('ck_verification_not_self', sql`${t.decidedBy} IS NULL OR ${t.decidedBy} <> ${t.userId}`),
+    check(
+      'ck_verification_url',
+      sql`${t.recordingUrl} IS NULL OR (${t.recordingUrl} ~ '^https://' AND char_length(${t.recordingUrl}) <= 500)`,
+    ),
+    uniqueIndex('uq_verification_open')
+      .on(t.identityId)
+      .where(sql`${t.status} IN ('awaiting_player', 'submitted')`),
+    uniqueIndex('uq_verification_code').on(t.challengeCode),
+    index('ix_verification_queue')
+      .on(t.status, t.createdAt)
+      .where(sql`${t.status} IN ('awaiting_player', 'submitted')`),
+  ],
+);
+
+/**
+ * One appeal per decision (a rejection or a revocation), decided by someone other than the
+ * player and the person who took the original decision.
+ */
+export const gameIdAppeals = pgTable(
+  'game_id_appeals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    identityId: uuid('identity_id')
+      .notNull()
+      .references(() => gameIdentities.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<'rejection' | 'revocation'>().notNull(),
+    /** The event being appealed; one appeal each. */
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => gameIdentityEvents.id, { onDelete: 'cascade' }),
+    originalDecidedBy: uuid('original_decided_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    statement: text('statement').notNull(),
+    status: text('status').$type<AppealStatus>().notNull().default('open'),
+    createdAt: createdAt(),
+    decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'restrict' }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionReason: text('decision_reason'),
+  },
+  (t) => [
+    check('ck_appeal_kind', sql`${t.kind} IN ('rejection', 'revocation')`),
+    check('ck_appeal_status', sql`${t.status} IN ('open', 'upheld', 'overturned')`),
+    check('ck_appeal_statement', sql`char_length(${t.statement}) BETWEEN 20 AND 1000`),
+    check(
+      'ck_appeal_decider',
+      sql`${t.decidedBy} IS NULL OR (${t.decidedBy} <> ${t.userId} AND ${t.decidedBy} IS DISTINCT FROM ${t.originalDecidedBy})`,
+    ),
+    check(
+      'ck_appeal_decided',
+      sql`${t.status} = 'open' OR (${t.decidedBy} IS NOT NULL AND ${t.decisionReason} IS NOT NULL)`,
+    ),
+    uniqueIndex('uq_appeal_event').on(t.eventId),
+  ],
+);
+
+export type ConflictStatus = 'open' | 'dismissed' | 'reverification_required' | 'revoked';
+
+/**
+ * Someone says a Game ID held by another profile is theirs. Reviewed by a person; the ID is
+ * never transferred automatically (O-5).
+ */
+export const gameIdConflicts = pgTable(
+  'game_id_conflicts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    claimantUserId: uuid('claimant_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    holderIdentityId: uuid('holder_identity_id')
+      .notNull()
+      .references(() => gameIdentities.id, { onDelete: 'cascade' }),
+    gameIdNormalized: text('game_id_normalized').notNull(),
+    statement: text('statement').notNull(),
+    status: text('status').$type<ConflictStatus>().notNull().default('open'),
+    createdAt: createdAt(),
+    decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'restrict' }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionReason: text('decision_reason'),
+  },
+  (t) => [
+    check(
+      'ck_conflict_status',
+      sql`${t.status} IN ('open', 'dismissed', 'reverification_required', 'revoked')`,
+    ),
+    check('ck_conflict_statement', sql`char_length(${t.statement}) BETWEEN 20 AND 1000`),
+    check(
+      'ck_conflict_decided',
+      sql`${t.status} = 'open' OR (${t.decidedBy} IS NOT NULL AND ${t.decisionReason} IS NOT NULL)`,
+    ),
+    uniqueIndex('uq_conflict_open')
+      .on(t.claimantUserId, t.gameIdNormalized)
+      .where(sql`${t.status} = 'open'`),
+  ],
+);
+
+// ── Organizers (P02-05, O-114, O-115). Owned by the organizers module. ───────
+
+/** Versioned acceptance of a platform policy. A new version must be accepted again. */
+export const policyAcceptances = pgTable(
+  'policy_acceptances',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    policy: text('policy').$type<'organizer_integrity'>().notNull(),
+    version: text('version').notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.policy, t.version] }),
+    check('ck_policy_name', sql`${t.policy} IN ('organizer_integrity')`),
+  ],
+);
+
+/**
+ * Organizer standing. Separate from platform roles on purpose (O-115): no tier ever grants a
+ * platform permission. `verified_at` remembers a Verified approval, so removing Official
+ * status returns the person to Verified rather than Community.
+ */
+export const organizerProfiles = pgTable(
+  'organizer_profiles',
+  {
+    userId: uuid('user_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tier: text('tier')
+      .$type<'community' | 'verified' | 'official'>()
+      .notNull()
+      .default('community'),
+    status: text('status').$type<'active' | 'suspended'>().notNull().default('active'),
+    tierSince: timestamp('tier_since', { withTimezone: true }).notNull().defaultNow(),
+    verifiedAt: timestamp('verified_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('ck_organizer_tier', sql`${t.tier} IN ('community', 'verified', 'official')`),
+    check('ck_organizer_status', sql`${t.status} IN ('active', 'suspended')`),
+    check(
+      'ck_organizer_verified',
+      sql`${t.tier} = 'community' OR ${t.verifiedAt} IS NOT NULL OR ${t.tier} = 'official'`,
+    ),
+  ],
+);
+
+export type OrganizerApplicationStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn';
+
+export const organizerApplications = pgTable(
+  'organizer_applications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: text('status').$type<OrganizerApplicationStatus>().notNull().default('pending'),
+    experience: text('experience').$type<'external' | 'platform'>().notNull(),
+    evidence: jsonb('evidence').$type<{ name: string; url: string; role: string }[]>().notNull(),
+    statement: text('statement').notNull(),
+    policyVersion: text('policy_version').notNull(),
+    createdAt: createdAt(),
+    decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'restrict' }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionReason: text('decision_reason'),
+    /** Owner-approved exceptions (O-114). Never identity, MFA or sanctions. */
+    exceptions: jsonb('exceptions').$type<{
+      accountAge: boolean;
+      experience: boolean;
+      reason: string;
+    }>(),
+  },
+  (t) => [
+    check(
+      'ck_org_app_status',
+      sql`${t.status} IN ('pending', 'approved', 'rejected', 'withdrawn')`,
+    ),
+    check('ck_org_app_experience', sql`${t.experience} IN ('external', 'platform')`),
+    check(
+      'ck_org_app_decided',
+      sql`${t.status} NOT IN ('approved', 'rejected') OR (${t.decidedBy} IS NOT NULL AND ${t.decisionReason} IS NOT NULL)`,
+    ),
+    check('ck_org_app_not_self', sql`${t.decidedBy} IS NULL OR ${t.decidedBy} <> ${t.userId}`),
+    uniqueIndex('uq_org_app_pending')
+      .on(t.userId)
+      .where(sql`${t.status} = 'pending'`),
+  ],
+);
+
+export type OrganizerEventAction =
+  | 'policy_accepted'
+  | 'community_joined'
+  | 'verified_approved'
+  | 'application_rejected'
+  | 'suspended'
+  | 'reinstated'
+  | 'verified_revoked'
+  | 'official_appointed'
+  | 'official_removed'
+  | 'appeal_overturned';
+
+/** Append-only history of organizer standing, with who and why. */
+export const organizerEvents = pgTable(
+  'organizer_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    action: text('action').$type<OrganizerEventAction>().notNull(),
+    actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+    reason: text('reason'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('ix_organizer_event_user').on(t.userId, t.createdAt)],
+);
+
+/** One appeal per rejection, suspension, revocation or removal; decided by someone else. */
+export const organizerAppeals = pgTable(
+  'organizer_appeals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => organizerEvents.id, { onDelete: 'cascade' }),
+    originalDecidedBy: uuid('original_decided_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    statement: text('statement').notNull(),
+    status: text('status').$type<'open' | 'upheld' | 'overturned'>().notNull().default('open'),
+    createdAt: createdAt(),
+    decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'restrict' }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionReason: text('decision_reason'),
+  },
+  (t) => [
+    check('ck_org_appeal_status', sql`${t.status} IN ('open', 'upheld', 'overturned')`),
+    check(
+      'ck_org_appeal_decider',
+      sql`${t.decidedBy} IS NULL OR (${t.decidedBy} <> ${t.userId} AND ${t.decidedBy} IS DISTINCT FROM ${t.originalDecidedBy})`,
+    ),
+    uniqueIndex('uq_org_appeal_event').on(t.eventId),
   ],
 );

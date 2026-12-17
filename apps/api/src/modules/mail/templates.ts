@@ -9,6 +9,18 @@ import type { MailMessage } from './mailer';
 
 const SIGN_OFF = ['', '— eFootball Platform security'];
 
+const ORGANIZER_DECISION_TEXT: Record<string, string> = {
+  verified_approved: 'you are a Verified Organizer',
+  application_rejected: 'your Verified Organizer application was not accepted',
+  suspended: 'your organizer account is suspended',
+  reinstated: 'your suspension is lifted',
+  verified_revoked: 'your Verified Organizer status was revoked',
+  official_appointed: 'you are an Official Organizer',
+  official_removed: 'your Official Organizer status was removed',
+  appeal_upheld: 'your appeal was reviewed and the decision stays',
+  appeal_overturned: 'your appeal was accepted',
+};
+
 export function verificationEmail(to: string, username: string, link: string): MailMessage {
   return {
     to,
@@ -151,5 +163,163 @@ function noticeText(n: SecurityNotice, appUrl: string): { subject: string; body:
           `Chain head (SHA-256): ${n.hash}`,
         ],
       };
+    case 'mfa_reset_rejected':
+      return {
+        subject: 'two-step reset request declined',
+        body: [
+          'Your request to reset two-step verification was declined. Your account is unchanged.',
+          `Reason given: ${n.reason}`,
+        ],
+      };
+    case 'mfa_reset_cancelled':
+      return {
+        subject: 'two-step reset cancelled',
+        body: ['The two-step verification reset on your account was cancelled. Nothing changed.'],
+      };
+    case 'mfa_reset_completed':
+      return {
+        subject: 'two-step verification was reset',
+        body: [
+          'Two-step verification was removed from your account and every device was signed out.',
+          'Sign in with your password and turn two-step verification on again from your account page.',
+          ...(n.removedRoles.length
+            ? [
+                `Your staff roles were removed: ${n.removedRoles.join(', ')}. They can only be given back through a new appointment.`,
+              ]
+            : []),
+          'If you did not ask for this, change your password at once and contact the platform.',
+        ],
+      };
+    case 'mfa_reset_approved_owner':
+      return {
+        subject: `two-step reset approved for ${n.targetUsername}`,
+        body: [
+          `${n.byUsername} approved a two-step verification reset for ${n.targetUsername}${n.isStaff ? ' (staff)' : ''}.`,
+          `It takes effect at ${n.executesAt} (UTC) unless the account holder cancels it.`,
+          `Reason given: ${n.reason}`,
+          `Review: ${new URL('/admin/mfa-resets', appUrl).toString()}`,
+        ],
+      };
+    case 'organizer_decision':
+      return {
+        subject: `organizer standing: ${ORGANIZER_DECISION_TEXT[n.decision] ?? 'updated'}`,
+        body: [
+          `Your organizer standing changed: ${ORGANIZER_DECISION_TEXT[n.decision] ?? n.decision}.`,
+          `Reason given: ${n.reason}`,
+          'You can appeal a rejection, suspension or removal once within 30 days from your organizer page.',
+        ],
+      };
+    case 'official_organizer_appointed':
+      return {
+        subject: `${n.targetUsername} is now an Official Organizer`,
+        body: [
+          `${n.targetUsername} was appointed Official Organizer. It took effect at once.`,
+          `Reason given: ${n.reason}`,
+          'If you did not do this, remove the appointment and secure your account at once.',
+        ],
+      };
+    case 'game_id_verified':
+      return {
+        subject: 'your Game ID is verified',
+        body: [
+          `Your Game ID ${n.gameId} is verified. You can now enter competitions that require it.`,
+        ],
+      };
+    case 'game_id_rejected':
+      return {
+        subject: 'Game ID verification not accepted',
+        body: [
+          'Your Game ID verification was not accepted.',
+          `Reason given: ${n.reason}`,
+          'You can try again, or appeal the decision once from your profile within 30 days.',
+        ],
+      };
+    case 'game_id_revoked':
+      return {
+        subject: 'Game ID verification revoked',
+        body: [
+          'The verification of your Game ID was revoked.',
+          `Reason given: ${n.reason}`,
+          'You can appeal once from your profile within 30 days. Someone other than the person who decided will review it.',
+        ],
+      };
+    case 'game_id_reverification_required':
+      return {
+        subject: 'verify your Game ID again',
+        body: ['Your Game ID needs to be verified again.', `Reason given: ${n.reason}`],
+      };
+    case 'game_id_appeal_decided':
+      return {
+        subject: `Game ID appeal ${n.outcome === 'overturned' ? 'accepted' : 'not accepted'}`,
+        body: [
+          n.outcome === 'overturned'
+            ? 'Your appeal was accepted and your Game ID is verified again.'
+            : 'Your appeal was reviewed and the decision stays.',
+          `Reason given: ${n.reason}`,
+        ],
+      };
+    case 'game_id_conflict_decided':
+      return {
+        subject: 'your Game ID ownership claim was reviewed',
+        body: [
+          n.outcome === 'dismissed'
+            ? 'Your claim was reviewed and no change was made.'
+            : 'Your claim was reviewed. The current holder of the Game ID must now prove ownership again. The Game ID is never moved to another profile automatically.',
+          `Reason given: ${n.reason}`,
+        ],
+      };
+    case 'mfa_reset_staff_request':
+      return {
+        subject: `staff account ${n.targetUsername} asked for a two-step reset`,
+        body: [
+          `${n.targetUsername} holds a staff role and asked to reset two-step verification. Only you can decide it.`,
+          'Confirm who is asking outside the platform before you approve.',
+          `Review: ${new URL('/admin/mfa-resets', appUrl).toString()}`,
+        ],
+      };
   }
+}
+
+export function mfaResetConfirmEmail(to: string, username: string, link: string): MailMessage {
+  return {
+    to,
+    subject: 'Confirm your two-step reset request',
+    text: [
+      `Hi ${username},`,
+      '',
+      'Someone who knows your password asked to reset two-step verification on your account,',
+      'because they no longer have the authenticator or the recovery codes.',
+      '',
+      'If that was you, confirm the request with this link (valid for 24 hours):',
+      link,
+      '',
+      'A member of the platform team will then review it. Nobody will ever ask you for a code,',
+      'a password or access to your game account.',
+      '',
+      "If it wasn't you, don't open the link and change your password now.",
+      ...SIGN_OFF,
+    ].join('\n'),
+  };
+}
+
+export function mfaResetCancelEmail(
+  to: string,
+  username: string,
+  executesAt: string,
+  link: string,
+): MailMessage {
+  return {
+    to,
+    subject: 'Security: two-step reset approved',
+    text: [
+      `Hi ${username},`,
+      '',
+      `Your two-step verification reset was approved. It will happen at ${executesAt} (UTC):`,
+      'two-step verification will be removed and every device signed out.',
+      '',
+      "If you didn't ask for this, cancel it with this link before then:",
+      link,
+      ...SIGN_OFF,
+    ].join('\n'),
+  };
 }

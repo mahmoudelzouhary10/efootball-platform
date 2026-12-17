@@ -35,6 +35,20 @@ const envSchema = z.object({
    * must set up two-step verification again (the owner through owner:recover).
    */
   MFA_ENCRYPTION_KEY: z.string().optional(),
+  /** Hours between an approved two-step reset and the reset itself; the user can cancel (O-120). */
+  MFA_RESET_WINDOW_HOURS: z.coerce.number().min(1).max(168).default(24),
+  /** Game ID challenges (O-5): how long a challenge is valid, and its format (configurable). */
+  GAME_ID_CHALLENGE_TTL_HOURS: z.coerce.number().min(1).max(168).default(48),
+  GAME_ID_CHALLENGE_PREFIX: z
+    .string()
+    .regex(/^[A-Z0-9]{0,6}$/)
+    .default('EFP'),
+  GAME_ID_CHALLENGE_LENGTH: z.coerce.number().int().min(4).max(12).default(5),
+  /**
+   * The live in-game challenge relies on facts not yet confirmed in the game (O-18): that
+   * another player can see the field the code goes in. Off until the owner confirms them.
+   */
+  GAME_ID_LIVE_CHALLENGE_ENABLED: bool.default(false),
 });
 
 export type AppConfig = Omit<z.infer<typeof envSchema>, 'MFA_ENCRYPTION_KEY'> & {

@@ -91,6 +91,16 @@ describe('upgrading a database with existing Phase 2 data', () => {
     expect(after.map((r) => r.id)).toEqual(before.map((r) => r.id)); // oldest first
     expect(after.map((r) => r.metadata)).toEqual(before.map((r) => r.metadata));
 
+    // P02-04 backfill: one current identity per profile, unverified, with its first event.
+    const ids = (
+      await pool.query(
+        'SELECT game_id, status, superseded_at, (SELECT count(*)::int FROM game_identity_events e WHERE e.identity_id = i.id) AS events FROM game_identities i',
+      )
+    ).rows;
+    expect(ids).toEqual([
+      { game_id: 'GID-1', status: 'unverified', superseded_at: null, events: 1 },
+    ]);
+
     // The backfilled chain verifies, and new writes continue it.
     const chain = new AuditChainService(db as never, null as never, null as never, null as never);
     expect(await chain.verify()).toMatchObject({ ok: true, entries: 6, headSeq: 6 });

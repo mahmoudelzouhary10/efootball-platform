@@ -1,7 +1,7 @@
 import type { ClanCardResponse } from '@efp/contracts';
 import { Users } from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import { Link } from '@/i18n/routing';
+import { useTranslations } from '@/lib/copy';
+import Link from 'next/link';
 import { ClanTag, Crest } from './identity';
 
 /** Discovery card: crest leads, name and tag read as one unit, member count as the key stat. */

@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useTranslations } from '@/lib/copy';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { ApiError, apiPost } from '@/lib/api';
 import { useErrorText } from '@/lib/use-error-text';

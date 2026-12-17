@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useTranslations } from '@/lib/copy';
 import { Select } from './ui';
 
 export interface CountryOption {

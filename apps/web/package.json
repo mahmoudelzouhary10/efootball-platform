@@ -8,13 +8,13 @@
     "start": "next start -p 3000",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    "test:e2e": "API_INTERNAL_URL=http://localhost:4100 next build && playwright test"
+    "test:e2e": "API_INTERNAL_URL=http://localhost:4100 next build && playwright test",
+    "test": "vitest run"
   },
   "dependencies": {
     "@efp/contracts": "workspace:*",
     "lucide-react": "^1.77.0",
     "next": "^16.4.6",
-    "next-intl": "^4.15.3",
     "qrcode": "1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -29,6 +29,7 @@
     "@types/react-dom": "^19.3.0",
     "postcss": "^8.5.33",
     "tailwindcss": "^4.3.5",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.1"
   }
 }

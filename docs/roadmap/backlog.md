@@ -89,7 +89,7 @@ P01 ──┬── P02 ── P03 ──┐
 | English stage 1 breaks old links                                        | No real users yet; redirects cover old URLs anyway.                                                   |
 | The phase grows                                                         | Anything not in the table goes to a later phase or a new decision, not into this branch.              |
 
-## 3b. Phase 02 — exact scope (proposal, 16 Dec 2026, waiting for the owner's approval)
+## 3b. Phase 02 — exact scope (approved 16 Dec 2026; P02-01 to P02-05 done, P02-06 waits for O-1)
 
 - **Branch:** `feat/phase-02-identity-organizers`, from `feat/phase-01-foundation` (or from `main` once Phase 01 is merged).
 - **Builds on, does not rebuild:** accounts, sessions, MFA, roles, governance, jobs, audit, profiles, clans, media.

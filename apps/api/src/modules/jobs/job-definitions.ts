@@ -35,7 +35,11 @@ function define<TData>(def: Omit<JobDefinition<TData>, '_data'>): JobDefinition<
 export type EmailJob =
   | { kind: 'email_verification'; userId: string }
   | { kind: 'password_reset'; userId: string }
-  | { kind: 'security_notice'; userId: string; notice: SecurityNotice };
+  | { kind: 'security_notice'; userId: string; notice: SecurityNotice }
+  /** Link that confirms the account's email for a two-step reset request (token made at send). */
+  | { kind: 'mfa_reset_confirm'; userId: string }
+  /** The reset was approved: when it happens, and a link to cancel it until then. */
+  | { kind: 'mfa_reset_cancel_link'; userId: string; executesAt: string };
 
 /** Facts for a security notification. Never contains a secret. */
 export type SecurityNotice =
@@ -73,7 +77,38 @@ export type SecurityNotice =
       ipHint: string;
       at: string;
     }
-  | { type: 'audit_anchor'; date: string; seq: number; hash: string };
+  | { type: 'audit_anchor'; date: string; seq: number; hash: string }
+  | { type: 'mfa_reset_rejected'; reason: string }
+  | { type: 'mfa_reset_cancelled' }
+  | { type: 'mfa_reset_completed'; removedRoles: string[] }
+  /** To the owner: every approved reset, staff or not, so a reviewer can't act unseen. */
+  | {
+      type: 'mfa_reset_approved_owner';
+      targetUsername: string;
+      byUsername: string;
+      reason: string;
+      executesAt: string;
+      isStaff: boolean;
+    }
+  /** To the owner: a staff account asked for a reset (only the owner can decide it). */
+  | { type: 'mfa_reset_staff_request'; targetUsername: string }
+  | { type: 'organizer_decision'; decision: string; reason: string }
+  /** To the owner: every Official appointment (it takes effect at once). */
+  | { type: 'official_organizer_appointed'; targetUsername: string; reason: string }
+  | { type: 'game_id_verified'; gameId: string }
+  | { type: 'game_id_rejected'; reason: string }
+  | { type: 'game_id_revoked'; reason: string }
+  | { type: 'game_id_reverification_required'; reason: string }
+  | { type: 'game_id_appeal_decided'; outcome: 'upheld' | 'overturned'; reason: string }
+  | {
+      type: 'game_id_conflict_decided';
+      outcome: 'dismissed' | 'reverification_required' | 'revoked';
+      reason: string;
+    };
+
+export interface MfaResetJob {
+  requestId: string;
+}
 
 export interface RoleChangeJob {
   changeId: string;
@@ -114,6 +149,34 @@ export const Jobs = {
    * Runs hourly and does nothing once today's anchor exists, so a day missed because the API was
    * down is caught up at the next hour.
    */
+  mfaResetExecute: define<MfaResetJob>({
+    name: 'mfa.reset.execute',
+    retryLimit: 10,
+    retryDelay: 60,
+    retryBackoff: true,
+    expireInSeconds: 60,
+    deadLetter: true,
+  }),
+  /** Hourly: runs due resets the delayed job missed, and expires stale requests. */
+  mfaResetSweep: define<Record<string, never>>({
+    name: 'mfa.reset.sweep',
+    retryLimit: 2,
+    retryDelay: 60,
+    retryBackoff: false,
+    expireInSeconds: 120,
+    deadLetter: false,
+    cron: '23 * * * *',
+  }),
+  /** Hourly: Game ID challenges past their expiry. */
+  verificationSweep: define<Record<string, never>>({
+    name: 'verification.sweep',
+    retryLimit: 2,
+    retryDelay: 60,
+    retryBackoff: false,
+    expireInSeconds: 120,
+    deadLetter: false,
+    cron: '41 * * * *',
+  }),
   auditAnchor: define<Record<string, never>>({
     name: 'audit.anchor',
     retryLimit: 5,

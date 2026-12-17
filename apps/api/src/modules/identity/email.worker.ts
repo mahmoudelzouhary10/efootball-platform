@@ -7,9 +7,19 @@ import { emailDeliveries, users } from '../../db/schema';
 import { EmailJob, Jobs } from '../jobs/job-definitions';
 import { JobContext, JobsService } from '../jobs/jobs.service';
 import { Mailer, MailMessage } from '../mail/mailer';
-import { passwordResetEmail, securityNoticeEmail, verificationEmail } from '../mail/templates';
+import {
+  mfaResetCancelEmail,
+  mfaResetConfirmEmail,
+  passwordResetEmail,
+  securityNoticeEmail,
+  verificationEmail,
+} from '../mail/templates';
 import { AuthTokenService } from './auth-token.service';
-import { EMAIL_VERIFICATION_TTL_MS, PASSWORD_RESET_TTL_MS } from './identity.constants';
+import {
+  EMAIL_VERIFICATION_TTL_MS,
+  MFA_RESET_CONFIRM_TTL_MS,
+  PASSWORD_RESET_TTL_MS,
+} from './identity.constants';
 
 /**
  * Sends every transactional email, as a background job.
@@ -78,6 +88,29 @@ export class EmailWorker implements OnModuleInit {
         if (user.status !== 'active') return null;
         const token = await this.tokens.issue(user.id, 'password_reset', PASSWORD_RESET_TTL_MS);
         return passwordResetEmail(user.email, user.username, this.link('/reset-password', token));
+      }
+      case 'mfa_reset_confirm': {
+        const token = await this.tokens.issue(
+          user.id,
+          'mfa_reset_confirm',
+          MFA_RESET_CONFIRM_TTL_MS,
+        );
+        return mfaResetConfirmEmail(
+          user.email,
+          user.username,
+          this.link('/mfa-reset/confirm', token),
+        );
+      }
+      case 'mfa_reset_cancel_link': {
+        const ttl = new Date(data.executesAt).getTime() - this.clock.now().getTime();
+        if (ttl <= 0) return null; // the window is over
+        const token = await this.tokens.issue(user.id, 'mfa_reset_cancel', ttl);
+        return mfaResetCancelEmail(
+          user.email,
+          user.username,
+          data.executesAt,
+          this.link('/mfa-reset/cancel', token),
+        );
       }
       case 'security_notice':
         return securityNoticeEmail(user.email, user.username, data.notice, this.cfg.APP_PUBLIC_URL);

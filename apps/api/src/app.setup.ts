@@ -16,6 +16,12 @@ export function configureApp(app: INestApplication): void {
   http.disable('x-powered-by');
   // The API serves JSON only; a strict CSP costs nothing here.
   http.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'none'"] } } }));
+  // Nothing the API returns may be stored by a browser, proxy or service worker unless a
+  // handler says so explicitly (public media does). A second line of defence for the PWA.
+  http.use((_req: express.Request, res: express.Response, next: express.NextFunction) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   http.use(cookieParser());
   http.use(express.json({ limit: '100kb' }));
 

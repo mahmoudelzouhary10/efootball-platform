@@ -53,6 +53,41 @@ export const ErrorCode = {
   ROLE_ALREADY_HELD: 'ROLE_ALREADY_HELD',
   ROLE_CHANGE_PENDING: 'ROLE_CHANGE_PENDING',
   ROLE_CHANGE_NOT_PENDING: 'ROLE_CHANGE_NOT_PENDING',
+  // Phase 02 — MFA recovery
+  /** The account already has an open two-step reset request. */
+  MFA_RESET_EXISTS: 'MFA_RESET_EXISTS',
+  /** The request is not in a state that allows this action. */
+  MFA_RESET_NOT_OPEN: 'MFA_RESET_NOT_OPEN',
+  // Phase 02 — Game ID verification
+  /** A verification request for this Game ID is already open. */
+  VERIFICATION_OPEN: 'VERIFICATION_OPEN',
+  /** The request or appeal is not in a state that allows this action. */
+  VERIFICATION_NOT_OPEN: 'VERIFICATION_NOT_OPEN',
+  /** This method is switched off until the in-game behaviour it relies on is confirmed. */
+  VERIFICATION_METHOD_DISABLED: 'VERIFICATION_METHOD_DISABLED',
+  /** The Game ID's current status doesn't allow starting a verification. */
+  VERIFICATION_NOT_ALLOWED: 'VERIFICATION_NOT_ALLOWED',
+  /** Another profile is verifying or holds this Game ID. Open a conflict claim instead. */
+  GAME_ID_CLAIMED: 'GAME_ID_CLAIMED',
+  /** The reviewer has a conflict of interest with this player. */
+  REVIEWER_CONFLICT: 'REVIEWER_CONFLICT',
+  /** An appeal was already made, or this decision can't be appealed. */
+  APPEAL_NOT_ALLOWED: 'APPEAL_NOT_ALLOWED',
+  /** This competition, roster or ranking needs a verified Game ID. */
+  GAME_ID_VERIFICATION_REQUIRED: 'GAME_ID_VERIFICATION_REQUIRED',
+  CONFLICT_EXISTS: 'CONFLICT_EXISTS',
+  // Phase 02 — organizers
+  /** Accept the current Organizer Integrity Policy first. */
+  ORGANIZER_POLICY_REQUIRED: 'ORGANIZER_POLICY_REQUIRED',
+  /** One or more Verified Organizer criteria are not met (listed in `errors`). */
+  ORGANIZER_NOT_ELIGIBLE: 'ORGANIZER_NOT_ELIGIBLE',
+  ORGANIZER_APPLICATION_OPEN: 'ORGANIZER_APPLICATION_OPEN',
+  /** The organizer is not in a state that allows this action. */
+  ORGANIZER_STATE: 'ORGANIZER_STATE',
+  /** A rejected applicant can apply again after the waiting period. */
+  ORGANIZER_REAPPLY_WAIT: 'ORGANIZER_REAPPLY_WAIT',
+  /** Not available until competitions exist on the platform (Phase 03). */
+  NOT_AVAILABLE_YET: 'NOT_AVAILABLE_YET',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

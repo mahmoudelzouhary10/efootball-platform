@@ -1,7 +1,7 @@
 import { ShieldAlert } from 'lucide-react';
-import { getTranslations } from 'next-intl/server';
+import { getTranslations } from '@/lib/copy';
 import { buttonClass, Card, PageContainer } from '@/components/ui';
-import { Link } from '@/i18n/routing';
+import Link from 'next/link';
 
 /**
  * Shown to staff when the API refuses a staff page for missing two-step verification.

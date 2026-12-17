@@ -18,12 +18,25 @@ export const Permission = {
   CLAN_APPLICATION_REVIEW: 'clan_application.review',
   ORGANIZER_APPLICATION_REVIEW: 'organizer_application.review',
   DISPUTE_ESCALATION_RESOLVE: 'dispute_escalation.resolve',
+  /** Review two-step reset requests of players. Staff requests: owner only (checked in the service). */
+  MFA_RESET_REVIEW: 'mfa_reset.review',
+  /** Review Game ID verifications, appeals and ownership conflicts (P02-04). */
+  GAME_ID_REVIEW: 'game_id.review',
+  /** Revoke a verified Game ID or require it to be verified again. */
+  GAME_ID_REVOKE: 'game_id.revoke',
+  /** Approve, reject, suspend, reinstate and revoke Verified Organizers (O-114). */
+  ORGANIZER_MANAGE: 'organizer.manage',
+  /** Appoint and remove Official Organizers (O-115). Owner only. */
+  ORGANIZER_OFFICIAL_APPOINT: 'organizer.official.appoint',
 } as const;
 
 export type Permission = (typeof Permission)[keyof typeof Permission];
 
 /** Permissions only the owner holds. */
-export const OWNER_ONLY: readonly Permission[] = [Permission.ADMIN_ROLE_MANAGE];
+export const OWNER_ONLY: readonly Permission[] = [
+  Permission.ADMIN_ROLE_MANAGE,
+  Permission.ORGANIZER_OFFICIAL_APPOINT,
+];
 
 /** Versioned with the code on purpose: permission changes go through review, not a UI. */
 export const ROLE_PERMISSIONS: Record<PlatformRole, readonly Permission[]> = {
@@ -34,6 +47,7 @@ export const ROLE_PERMISSIONS: Record<PlatformRole, readonly Permission[]> = {
     Permission.CLAN_APPLICATION_REVIEW,
     Permission.ORGANIZER_APPLICATION_REVIEW,
     Permission.DISPUTE_ESCALATION_RESOLVE,
+    Permission.GAME_ID_REVIEW,
   ],
 };
 

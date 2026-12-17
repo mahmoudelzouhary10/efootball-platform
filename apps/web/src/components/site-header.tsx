@@ -1,6 +1,6 @@
 import type { MeResponse } from '@efp/contracts';
-import { getTranslations } from 'next-intl/server';
-import { Link } from '@/i18n/routing';
+import { getTranslations } from '@/lib/copy';
+import Link from 'next/link';
 import { isStaff } from '@/lib/session';
 import { BottomNav, HeaderNav, type NavItem } from './nav-links';
 import { buttonClass } from './ui';

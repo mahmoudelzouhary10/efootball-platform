@@ -1,7 +1,7 @@
 'use client';
 
 import { ImagePlus } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from '@/lib/copy';
 import { useId, useRef, useState } from 'react';
 import { apiUploadImage } from '@/lib/api';
 import { useErrorText } from '@/lib/use-error-text';

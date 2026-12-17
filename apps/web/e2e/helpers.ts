@@ -180,7 +180,16 @@ export async function e2eSql(query: string, values: unknown[] = []) {
   }
 }
 
-const lastStep = new Map<string, number>();
+/**
+ * Last time step used per secret, kept in a file: Playwright loads a spec file again for each
+ * project, so an in-memory map would forget that the owner's code was just used.
+ */
+const STEPS_FILE = path.resolve(__dirname, '../.e2e-totp-steps.json');
+function lastSteps(): Record<string, number> {
+  return existsSync(STEPS_FILE)
+    ? (JSON.parse(readFileSync(STEPS_FILE, 'utf8')) as Record<string, number>)
+    : {};
+}
 
 /**
  * A code for the secret that has not been used yet. A code works once per 30-second step
@@ -189,8 +198,9 @@ const lastStep = new Map<string, number>();
 export async function freshCode(secret: string): Promise<string> {
   for (;;) {
     const step = Math.floor(Date.now() / 30_000);
-    if (step > (lastStep.get(secret) ?? -1)) {
-      lastStep.set(secret, step);
+    const steps = lastSteps();
+    if (step > (steps[secret] ?? -1)) {
+      writeFileSync(STEPS_FILE, JSON.stringify({ ...steps, [secret]: step }));
       return otplib.generateSync({ secret, epoch: Math.floor(Date.now() / 1000) });
     }
     await new Promise((r) => setTimeout(r, 500));
