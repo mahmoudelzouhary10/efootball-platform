@@ -31,6 +31,7 @@
 | API unit and integration (5 new in `game-id-privacy.int`)              | 316 / 316 (28 files)                                                                          |
 | e2e, full suite (built API + built web, Chrome)                        | 85 passed, 5 skipped (the 5 phone-width-only tests, skipped by design in the desktop project) |
 
+- **CI found a time bomb from P02-06 (already on `main`):** `time-zone.spec` wrote a fixed `last_seen_at` of 22:30 UTC on 17 Dec into the browser's own session. The server refreshes a session's `last_seen_at` on any request once 5 minutes have passed, so the test only held while that instant was in the future; the CI run at 22:37 UTC failed (2 of 85). Fixed in PR #5: the fixed instant now goes on a second session that is never used again, so nothing overwrites it. The assertions are unchanged. A rerun of `main`'s CI before this merge would also fail on it.
 - The stronger e2e check (success, content type and page marker before the absence check) caught that the first RSC check read a 307 redirect; fixed. Mutation check: putting the ID back in the public projection fails the test.
 
 **P02-06 before merge, 17 Dec 2026, from a clean checkout of `4d43643`:** format, typecheck, contracts 25/25, web unit 15/15, API 311/311, drizzle clean, API build, **e2e 83/83**. GitHub CI on `4d43643` and on `main` `a9a80f2`: `check` and `docker-dev-env` both passed, e2e 83/83. Details in `integration/p02-06.md` (pre-merge checks).
