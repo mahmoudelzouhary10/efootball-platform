@@ -157,7 +157,8 @@
   .kit-tag {
     font-family: var(--font-display);
     font-weight: 700;
-    letter-spacing: 0.1em;
+    font-stretch: 80%;
+    letter-spacing: 0.08em;
     font-variant-numeric: tabular-nums;
     direction: ltr;
     unicode-bidi: isolate;

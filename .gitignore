@@ -18,3 +18,4 @@ test-results/
 playwright-report/
 var/
 .e2e-media/
+.p0206-compare/
