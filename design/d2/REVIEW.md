@@ -8,10 +8,38 @@
 **Build and check:**
 
 ```bash
-cd design && python3 d2/build.py && node d2/shoot.cjs
+cd design && python3 d2/build.py && node d2/capture.cjs
 ```
 
-The second command screenshots 1440 and 390 (plus 360, 430 and every prototype state), and reports any horizontal overflow or bar overlap.
+- `capture.cjs` is portable. It finds Playwright through `PLAYWRIGHT_DIR` or any `node_modules`, and uses `CHROME_CHANNEL` or the bundled Chromium.
+- It screenshots all 28 pages at 360, 390, 430, 1024 and 1440, plus every prototype state.
+- It asserts:
+  - layout: no overflow, no bar overlap, one h1, amber only on "On air"
+  - scores and time: score transitions in all 23 states, time zones
+  - interaction: Escape and focus return, the broadcast delay, the keyboard (emulated), long mixed-direction names
+- Results go to `capture-report.json`.
+
+## 0. Corrections after the owner's O-1 review (17 Dec 2026)
+
+O-1 is approved with these corrections. All of them are applied in `design/d2`.
+
+| Correction | What changed |
+|---|---|
+| **One scenario drives the match** | Each state carries one game-1 status. The header tally, game rows, game 2 "Next", chat events and state text are all derived from it. The header can't say 0–0 while the text says 1–0 (asserted in all 23 states). |
+| **Pending ≠ disputed ≠ confirmed** | A sent report is a dashed "2–1 · pending". A conflict is red "Reports differ". Only confirmed or referee-decided games get final-score styling and count, once. "You won" is removed; the review step says "Your report", both names, "Pending confirmation", "Series now 0–0". |
+| **Draft, receipt and upload are three facts** | "Saved on this phone", "Received by the server (time)" and "Screenshot uploaded" are shown separately. A missing screenshot blocks confirmation even if the scores match. Missing reports and expired deadlines go to review, never to a win. |
+| **Home headline** | An active player's h1 is the next match ("Gulf Masters R16 v Saud_GK"), with the stage and the local deadline; the greeting follows. |
+| **Routine states are short** | The action comes first, and "What happened and what's next" sits behind an expander. Problem and dispute states stay open, with the case deadline in a red box. |
+| **Private match chat in one tap** | A chat icon with an unread count sits in the task header. There's one bottom action bar. Labels are distinct: "Private match chat", "Dispute room · private case", "Public broadcast chat". |
+| **Clan identity** | The clan's uploaded crest image, its name and TAG. Sides use one platform treatment for every clan: no club colour fields, no colour extraction. Competition covers keep their own art. |
+| **Amber** | On air only. The scorebug's "G4 of 5" and "Awaiting opponent" are neutral. |
+| **Owner-controlled broadcasts** | The control room has owner and operator views: select, authorize (reason + MFA), remove authorization, hide from the platform while live. Provider (YouTube Studio) controls are explained separately. Operators request and switch only within the owner-approved queue; a request publishes nothing. |
+| **Final result graphic** | Disabled while game 4 of 5 is in progress, with the reason. Enabled when the match room marks the fixture final. |
+| **Spoilers** | Official overlay updates wait the same 3-minute delay as the stream (asserted: a 21:44:00 confirmation appears at 21:47:00, not 21:46:59). The live page shows the fixture "as of the stream", with an opt-in for the latest results. |
+| **Time** | Every timestamp is a full UTC instant. The browser formats it in the viewer's zone, with an accessible label and the UTC time in the title (asserted: 2026-12-17 21:00 UTC reads Thu 23:00 in Cairo and Fri 00:00 in Istanbul; the reschedule to 2026-12-18 is its own instant). |
+| **Headings** | One meaningful h1 on every page, including clan, player, tournament, match and match-clan. |
+| **Keyboard** | The fixed bars step aside while the composer is focused, and the focused field stays in view when the viewport shrinks. |
+| **Trophies** | "Clean record" is removed (O-126 proposal: verified competition placements only). |
 
 **Interactive prototype:**
 - `match.html`: 23 lifecycle states.
@@ -324,13 +352,13 @@ The clan fixture (`match-clan.html`) uses the same states per game. The fixture 
 
 | ID | Question | My recommendation |
 |---|---|---|
-| **O-1** | Approve D v2 as the production design, or request changes | Approve after the checklist in §15 |
-| **O-125 (new)** | Match evidence visibility (§5) | Option A |
-| **O-126 (new)** | Achievement catalogue: which trophies and badges exist ("Clean record" in `player.html` is a proposal) | Start with competition results only (champion, runner-up, semi-final). Add behaviour badges after the pilot, with data. |
-| **O-127 (new)** | Default rescheduling policy for competition templates (who may propose, until when, how many times) | One proposal per side, until 3 h before kick-off; the organizer can override. Silence keeps the original time. |
-| **O-128 (new)** | Default correction and appeal windows in templates | 24 h each, per competition; the room shows the window |
+| **O-1** | D v2 as the visual direction | **Approved 17 Dec 2026 with the corrections in §0.** P02-06 authorized. |
+| **O-125** | Match evidence visibility. **Owner's proposal, pending:** keep the original and its hash; warn before upload; after both reports are locked, the opponent may see only a privacy-screened copy of the result when needed for a challenge; originals stay with the uploader and the assigned referee; exceptional admin access needs a reason, fresh MFA and notice to both players; a missing second report never unlocks evidence; Game ID evidence stays separate. | Pending owner approval |
+| **O-126** | Achievement catalogue. **Owner's proposal, pending:** verified competition placements only; "Clean record" removed from launch examples. | Pending owner approval |
+| **O-127** | Rescheduling. **Owner's proposal, pending:** one proposal per side until three hours before kick-off, a documented exception for late fixtures, only explicit acceptance moves the match, organizer overrides logged. | Pending owner approval |
+| **O-128** | Correction and appeal windows. **Owner's proposal, pending:** configurable 24-hour defaults; shorter windows for fast knockouts published before registration, with the effect on downstream rounds specified. | Pending owner approval |
 | **O-18** | In-game facts (§11) | Answer the four questions |
-| **O-123** | Releasing a squatted Game ID (§12) | Option A |
+| **O-123** | Releasing a squatted Game ID. **Owner's proposal, pending:** after a successful claim, an independent owner or authorized second reviewer, a reason and fresh MFA; revoke the old claim and reserve the ID for the claimant atomically, pending normal verification; keep historical results for review; fraud adjudicated separately. | Pending owner approval |
 | O-31 | Named moderators | Global and broadcast chat shouldn't open before moderators are named. Competition, clan and match chat can come first. |
 | O-106 | One-evening spectator-mode test | Still needed: the broadcast source in the control room assumes a spectator phone. |
 

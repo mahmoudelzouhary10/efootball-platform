@@ -111,7 +111,7 @@ h1, h2, h3, h4, p { margin: 0; }
 .c-live { background: var(--live); color: var(--live-ink); }                                   /* On air ONLY */
 .c-prog { color: var(--ink); border-color: var(--line-2); background: var(--s2); }                 /* In progress */
 .c-act { background: var(--act-2); color: var(--act); }                                           /* Ready, your turn */
-.c-wait { color: var(--act); border: 1px dashed rgba(52,209,195,.55); }                            /* Awaiting opponent */
+.c-wait { color: var(--ink-2); border: 1px dashed var(--line-2); }                                  /* Awaiting opponent: passive, neutral */
 .c-ok { background: var(--ok-2); color: var(--ok); }                                               /* Confirmed */
 .c-bad { background: var(--bad-2); color: var(--bad); }                                            /* Disputed */
 .c-rev { color: var(--bad); border-color: rgba(255,92,97,.55); }                                   /* Under review */
@@ -130,7 +130,7 @@ h1, h2, h3, h4, p { margin: 0; }
 .scorebug { display: inline-flex; align-items: stretch; font: 700 20px/1 var(--display); }
 .scorebug > span { padding: 8px 12px; background: rgba(12,14,18,.92); display: flex; align-items: center; gap: 8px; }
 .scorebug .sc { background: var(--ink); color: var(--bg); min-width: 66px; justify-content: center; }
-.scorebug .st { background: var(--live); color: var(--live-ink); font-size: 14px; }
+.scorebug .st { background: var(--s3); color: var(--ink); font-size: 14px; }  /* neutral: amber is On air only */
 .video { position: relative; aspect-ratio: 16/9; border-radius: var(--r-lg); overflow: hidden;
   background: repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 1px, transparent 1px 80px),
               radial-gradient(90% 80% at 50% 45%, #24513f, #0b1712 78%); }
@@ -572,3 +572,38 @@ a.cover.card:hover { transform: translateY(-2px); transition: transform .18s; }
   .vctl .vmeta { display: none; }
 }
 @media (max-width: 760px) { .bscreen { padding: 44px 5% 5%; gap: 8px; } .bscreen .big { font-size: 26px; } }
+
+
+/* ── corrections after owner review (O-1) ────────────────────────────────── */
+/* Crests are the clan's own uploaded image. Sides use one platform treatment for every clan. */
+.crest { width: var(--cs, 28px); height: var(--cs, 28px); object-fit: contain; flex: none; background: none !important; box-shadow: none !important; border-radius: 0; }
+.board { --home: #1f2632; --away: #191d24; }
+.board .band.h { background: linear-gradient(90deg, var(--chalk) 0 4px, transparent 4px), linear-gradient(105deg, var(--home) 0 70%, transparent 70%) !important; }
+.board .band.a { background: linear-gradient(270deg, var(--line-2) 0 4px, transparent 4px), linear-gradient(255deg, var(--away) 0 70%, transparent 70%) !important; }
+.board .tagline { font: 700 12px var(--text); color: var(--muted); }
+/* Routine states: the action first, details behind an expander. */
+.more2 { border-radius: var(--r); background: var(--s2); }
+.more2 > summary { list-style: none; cursor: pointer; padding: 12px 14px; font-weight: 600; font-size: 14px; display: flex; justify-content: space-between; min-height: 44px; align-items: center; }
+.more2 > summary::after { content: '+'; font-size: 18px; color: var(--muted); }
+.more2[open] > summary::after { content: '–'; }
+.more2 .explain { background: none; border-top: 1px solid var(--line); border-radius: 0; }
+.todo { font-size: 16px; }
+.todo b { display: block; font-size: 13px; color: var(--muted); font-weight: 600; margin-bottom: 2px; }
+/* Report receipt: on-device draft, server receipt and evidence upload are three separate facts. */
+.receipt { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.receipt li { display: flex; gap: 10px; align-items: center; padding: 10px 14px; background: var(--s2); border-radius: var(--r); font-size: 14px; }
+.receipt li .grow { flex: 1; }
+.receipt .yes .i { color: var(--ok); } .receipt .no .i { color: var(--muted); } .receipt .fail .i { color: var(--bad); }
+/* Score cells: pending, disputed and confirmed never look alike. */
+.gs .pend { border: 1px dashed var(--line-2); border-radius: 6px; padding: 1px 8px; color: var(--muted); font: 600 13px var(--text); white-space: nowrap; }
+.gs .diff { color: var(--bad); font: 700 13px var(--text); white-space: nowrap; }
+.gs .conf { font: 800 24px var(--display); font-stretch: 66%; }
+.gs .dec { font: 800 24px var(--display); font-stretch: 66%; color: var(--gold); }
+.tally small { display: block; font: 600 12px var(--text); color: var(--muted); text-align: center; }
+.chatlink { display: none; }
+body.task .chatlink { display: grid; }
+@media (max-width: 760px) { body.task .chatlink { display: grid; } }
+.btn[disabled] + .why, .why { font-size: 12px; color: var(--muted); }
+.delaynote { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--ink-2); }
+/* Keyboard open on a phone: the composer owns the space; the fixed bars step aside. */
+@media (max-width: 760px) { body:has(.composer textarea:focus) .actionbar, body:has(.composer textarea:focus) .bottomnav { display: none; } }

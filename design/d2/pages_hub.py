@@ -12,27 +12,27 @@ COMPS = [("Arab Clan Cup", "Season 1 · quarter-finals tonight", "#8a1c24", "#1d
 def cover(i, href="tournament.html", hero=False):
     n, s, c1, c2, tk, tt, fmt, state = COMPS[i]
     return f"""<a class="cover {'hero' if hero else 'card'}" href="{href}" style="--cc1:{c1};--cc2:{c2}"><div class="cv-in"><div style="display:flex;gap:6px;flex-wrap:wrap">{chip(tk, tt, 'badge-check' if tk != 'mute' else 'users')}{st(state) if state in ('onair',) else ''}</div>
-<div><div class="cv-t">{n}</div><div class="cv-s">{s}</div><div class="cv-s" style="margin-top:6px">{fmt}</div></div></div></a>"""
+<div><{"h1" if hero else "div"} class="cv-t">{n}</{"h1" if hero else "div"}><div class="cv-s">{s}</div><div class="cv-s" style="margin-top:6px">{fmt}</div></div></div></a>"""
 
 
 def nextaction():
-    return f"""<section class="actionbox" data-for="player clan" aria-labelledby="na"><div class="statehead"><div style="display:flex;flex-direction:column;gap:6px">{st('ready','Check-in open')}<h2 id="na">Gulf Masters R16 · check in for game 1</h2></div><span class="cd">00<small>h</small>21<small>m</small></span></div>
-<p class="small">Rami_Fx v Saud_GK · best of 3 · kick-off {t('23:00','21:00')} · check-in closes {t('22:55','20:55')}</p>
+    return f"""<section class="actionbox" data-for="player clan" aria-labelledby="na"><div class="statehead"><div style="display:flex;flex-direction:column;gap:6px">{st('ready','Check-in open')}<h2 id="na">Check in for game 1</h2></div><span class="cd">00<small>h</small>21<small>m</small></span></div>
+<p class="small">Best of 3 · kick-off {t('2026-12-17T21:00Z','day')}</p>
 <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn btn-act" href="match.html#checkin">{icon('log-in')}Check in</a><a class="btn btn-sec" href="match.html#checkin">Open match room</a></div></section>"""
 
 
 def clanpanel():
     return f"""<section class="section" data-for="clan" aria-labelledby="cl"><div class="sh2"><h2 id="cl" class="h2">Your clan: {cname('NKN')}</h2><a href="clan.html">Clan hub</a></div>
 <ul class="rows panel" style="padding:0 4px">
-<li class="obl">{icon('list-checks')}<span class="grow"><b>Lineup for QF2 due {t('22:30','20:30')}</b><br><span class="small">5 of 5 picked · hidden from Atlas Lions until both are in</span></span>{chip('ok','Submitted','check')}</li>
+<li class="obl">{icon('list-checks')}<span class="grow"><b>Lineup for QF2 due {t('2026-12-17T20:30Z')}</b><br><span class="small">5 of 5 picked · hidden from Atlas Lions until both are in</span></span>{chip('ok','Submitted','check')}</li>
 <li class="obl">{icon('shield-question')}<span class="grow"><b>Nour.EG can't join the roster yet</b><br><span class="small">Game ID not verified · roster locks Fri</span></span><a class="btn btn-sec btn-s" href="clan.html">Remind</a></li>
-<li class="obl">{icon('swords')}<span class="grow"><b>QF2 v Atlas Lions · 2–1 so far</b><br><span class="small">Game 4 (Rami_Fx) now · game 5 {t('00:00','22:00')} · every game is played</span></span>{IN_PROG}</li></ul></section>"""
+<li class="obl">{icon('swords')}<span class="grow"><b>QF2 v Atlas Lions · 2–1 so far</b><br><span class="small">Game 4 (Rami_Fx) now · game 5 {t('2026-12-17T22:00Z')} · every game is played</span></span>{IN_PROG}</li></ul></section>"""
 
 
 def mymatches():
     return f"""<section class="section" data-for="player clan" aria-labelledby="mm"><div class="sh2"><h2 id="mm" class="h2">Your matches</h2>{tz()}</div><ul class="rows panel" style="padding:0 4px">
-<li class="schedrow"><span class="when">{t('23:00','21:00')}</span><span class="grow"><b>Gulf Masters R16 · Rami_Fx v Saud_GK</b><br><span class="small">Individual · best of 3</span></span>{st('ready','Check-in open')}</li>
-<li class="schedrow"><span class="when">{t('23:40','21:40')}</span><span class="grow"><b>Arab Clan Cup QF2 · game 4 v Badr_Atlas</b><br><span class="small">Clan fixture · your game</span></span>{st('scheduled')}</li>
+<li class="schedrow"><span class="when">{t('2026-12-17T21:00Z')}</span><span class="grow"><b>Gulf Masters R16 · Rami_Fx v Saud_GK</b><br><span class="small">Individual · best of 3</span></span>{st('ready','Check-in open')}</li>
+<li class="schedrow"><span class="when">{t('2026-12-17T21:40Z')}</span><span class="grow"><b>Arab Clan Cup QF2 · game 4 v Badr_Atlas</b><br><span class="small">Clan fixture · your game</span></span>{st('scheduled')}</li>
 <li class="schedrow"><span class="when">Sat</span><span class="grow"><b>Weekend Open #12 · round 1</b><br><span class="small">Draw Sat 19:30</span></span>{chip('mute','Registered','check')}</li></ul></section>"""
 
 
@@ -70,13 +70,19 @@ PERSONAS = [("player", "Competitive player"), ("clan", "Clan leader"), ("spectat
 
 
 def home():
-    body = f"""<div class="wrap page" style="gap:36px"><header class="sh2"><div><h1 class="h1" id="hi">Good evening, Rami</h1><p class="small" id="hisub">You have 1 thing to do now and 2 more matches today.</p></div></header>
+    import json
+    P = {"player": [f"Gulf Masters R16 v Saud_GK", f"Game 1 of best of 3 · check in by {t('2026-12-17T20:55Z')}", "Good evening, Rami. 1 thing to do now, 2 more matches today."],
+         "clan": [f"Arab Clan Cup QF2 v Atlas Lions", f"2–1 in games so far · your game 4 next · report by {t('2026-12-17T21:55Z')}", "Good evening, Karim. 1 roster issue before Friday."],
+         "spectator": ["Tonight on the platform", "3 quarter-finals, 1 on air now.", ""],
+         "organizer": ["Delta Cups dashboard", "3 things need you before round 1.", ""],
+         "community": ["Welcome back, Nour", "No matches for you this week. Here is what is on.", ""]}
+    body = f"""<div class="wrap page" style="gap:36px"><header class="section" style="gap:4px"><h1 class="h1" id="hi">{P['player'][0]}</h1><p id="hisub" style="color:var(--ink-2)">{P['player'][1]}</p><p class="small" id="higreet">{P['player'][2]}</p></header>
 {nextaction()}{orgpanel()}{clanpanel()}{mymatches()}{onair()}{featured()}{results()}{community_bits()}
 <section class="empty panel" data-for="community" aria-label="No matches"><span class="emic">{icon('calendar-search')}</span><b>No matches on your schedule</b><span class="small">Weekend Open #12 has 41 places left and needs no clan.</span><a class="btn btn-pri btn-s" href="competitions.html">Find a competition</a></section>
 {demo()}</div>"""
-    js = """<script>const P={player:['Good evening, Rami','You have 1 thing to do now and 2 more matches today.'],clan:['Good evening, Karim','Your clan plays tonight. 1 roster issue before Friday.'],spectator:['Tonight on the platform','3 quarter-finals, 1 on air now.'],organizer:['Delta Cups dashboard','3 things need you before round 1.'],community:['Welcome back, Nour','No matches for you this week. Here is what is on this week.']};
-function show(){const k=location.hash.slice(1)||'player';if(!P[k])return;document.querySelectorAll('[data-for]').forEach(e=>e.hidden=!e.dataset.for.split(' ').includes(k));
-document.getElementById('hi').textContent=P[k][0];document.getElementById('hisub').textContent=P[k][1];document.querySelectorAll('[data-proto]').forEach(a=>a.toggleAttribute('aria-current',a.dataset.proto===k))}addEventListener('hashchange',show);show()</script>"""
+    js = f"""<script>const P={json.dumps(P)};
+function show(){{const k=location.hash.slice(1)||'player';if(!P[k])return;document.querySelectorAll('[data-for]').forEach(e=>e.hidden=!e.dataset.for.split(' ').includes(k));
+hi.innerHTML=P[k][0];hisub.innerHTML=P[k][1];higreet.textContent=P[k][2];window.__localize&&__localize(document);document.querySelectorAll('[data-proto]').forEach(a=>a.toggleAttribute('aria-current',a.dataset.proto===k))}}addEventListener('hashchange',show);show()</script>"""
     return shell("Home", body, "Home", proto=proto_panel("home by intention", [("View as", PERSONAS)], "player"), extra=js)
 
 
@@ -110,10 +116,10 @@ def tournament():
 <nav class="tabs" aria-label="Competition"><a href="#" aria-current="page">Overview</a><a href="bracket.html">Bracket and groups</a><a href="#">Fixtures</a><a href="#">Clans</a><a href="#">Rules v1.2</a><a href="watch.html">Watch</a></nav>
 <div class="grid g-main" style="align-items:start"><div class="section" style="gap:28px">
 <section class="section" aria-labelledby="td"><div class="sh2"><h2 id="td" class="h2">Quarter-finals tonight</h2>{tz()}</div><ul class="rows panel" style="padding:0 4px">
-<li class="schedrow"><span class="when">{t('22:00','20:00')}</span><span class="pair">{crest('PHR',22)}<b>PHR</b><span class="score-m" style="font-size:20px">2–1</span><b>DSH</b>{crest('DSH',22)}</span><span class="small grow">Games so far · game 4</span>{st('onair')}</li>
-<li class="schedrow"><span class="when">{t('23:00','21:00')}</span><span class="pair">{crest('NKN',22)}<b>NKN</b><span class="score-m" style="font-size:20px">2–1</span><b>ATL</b>{crest('ATL',22)}</span><span class="small grow">Games so far · your clan</span>{IN_PROG}</li>
-<li class="schedrow"><span class="when">{t('00:15','22:15')}</span><span class="pair">{crest('CDR',22)}<b>CDR</b><span class="small">v</span><b>SHM</b>{crest('SHM',22)}</span><span class="small grow">Check-in {t('23:45','21:45')}</span>{st('scheduled')}</li>
-<li class="schedrow"><span class="when">{t('20:00','18:00')}</span><span class="pair">{crest('GLF',22)}<b>GLF</b><span class="score-m" style="font-size:20px">3–1</span><b>MGR</b>{crest('MGR',22)}</span><span class="small grow">Final · all 5 games confirmed</span>{st('confirmed')}</li></ul></section>
+<li class="schedrow"><span class="when">{t('2026-12-17T20:00Z')}</span><span class="pair">{crest('PHR',22)}<b>PHR</b><span class="score-m" style="font-size:20px">2–1</span><b>DSH</b>{crest('DSH',22)}</span><span class="small grow">Games so far · game 4</span>{st('onair')}</li>
+<li class="schedrow"><span class="when">{t('2026-12-17T21:00Z')}</span><span class="pair">{crest('NKN',22)}<b>NKN</b><span class="score-m" style="font-size:20px">2–1</span><b>ATL</b>{crest('ATL',22)}</span><span class="small grow">Games so far · your clan</span>{IN_PROG}</li>
+<li class="schedrow"><span class="when">{t('2026-12-17T22:15Z')}</span><span class="pair">{crest('CDR',22)}<b>CDR</b><span class="small">v</span><b>SHM</b>{crest('SHM',22)}</span><span class="small grow">Check-in {t('2026-12-17T21:45Z')}</span>{st('scheduled')}</li>
+<li class="schedrow"><span class="when">{t('2026-12-17T18:00Z')}</span><span class="pair">{crest('GLF',22)}<b>GLF</b><span class="score-m" style="font-size:20px">3–1</span><b>MGR</b>{crest('MGR',22)}</span><span class="small grow">Final · all 5 games confirmed</span>{st('confirmed')}</li></ul></section>
 <section class="section" aria-labelledby="hn"><h2 id="hn" class="h2">Past champions</h2><div class="cabinet"><div class="plaque">{icon('trophy')}<b>New competition</b><span class="small">Season 1 crowns the first champion on Fri</span></div></div></section></div>
 <aside class="section" style="gap:16px"><section class="panel" aria-labelledby="fm"><div class="ph"><h2 id="fm" class="h2">Format</h2><a href="#">Full rules</a></div><div class="pb section">
 <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="fmt">{icon('users')}Clan</span><span class="fmt">{icon('table-2')}Groups</span><span class="fmt">{icon('git-fork')}Knockout</span></div>

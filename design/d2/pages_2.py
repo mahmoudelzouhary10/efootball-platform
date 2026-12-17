@@ -26,11 +26,11 @@ def report_sheet(game="Game 4 v Badr_Atlas", you="Rami_Fx (you)", opp="Badr_Atla
 <p class="small">Enter the final score of this game as the game showed it.</p>
 {counter(you, 2, 'Your')}{counter(opp, 1, 'Opponent')}
 <div class="notice">{icon('eye-off')}<span>{opp.split()[0]} won't see your report until they send theirs. If the reports differ, a private case opens with the referee, and nothing counts until it's decided.</span></div>
-<label class="dropzone">{icon('image-plus')}<span>Add the final-score screen <span class="small">(optional, private: referees only)</span></span><input type="file" class="sr" accept="image/*"></label>
+<label class="dropzone">{icon('image-plus')}<span>Add the final-score screen <span class="small">(required by this competition)</span></span><input type="file" class="sr" accept="image/*"></label><p class="small">The original is seen only by you and the assigned referee. <span class="anno">Proposal O-125, pending</span></p>
 <fieldset style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:6px"><legend class="label" style="margin-bottom:6px">Something went wrong?</legend>
 <label class="check"><input type="checkbox"> The match didn't finish (disconnect or no-show)</label></fieldset>
-<div style="display:flex;gap:10px"><a class="btn btn-sec" href="#">Cancel</a><button class="btn btn-pri" type="button" style="flex:1">{icon('send')}Send 2–1</button></div>
-<p class="small" style="text-align:center">You can't change a report after sending it.</p></form></div>"""
+<div style="display:flex;gap:10px"><a class="btn btn-sec" href="#">Cancel</a><button class="btn btn-pri" type="button" style="flex:1">Review report</button></div>
+<p class="small" style="text-align:center">You'll check it before it's sent. A sent report can't be edited.</p></form></div>"""
 
 
 SHEET_JS = """<script>(function(){const s=document.getElementById('report');if(!s)return;function u(){s.style.display=location.hash==='#report'?'':'none'}addEventListener('hashchange',u);u()})()</script>"""

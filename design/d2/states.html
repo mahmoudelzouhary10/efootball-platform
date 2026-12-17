@@ -91,7 +91,7 @@
   <path d="m17 2-5 5-5-5" />
   <rect width="20" height="15" x="2" y="7" rx="2" />
 </svg>
-<span>Watch</span><span class="chip c-live" style="padding:0 6px;font-size:10px">Live</span></a><a href="community.html"><svg class="i" aria-hidden="true" focusable="false"
+<span>Watch</span><span class="chip c-live" style="padding:0 6px;font-size:10px">On air</span></a><a href="community.html"><svg class="i" aria-hidden="true" focusable="false"
   class="lucide lucide-messages-square"
   xmlns="http://www.w3.org/2000/svg"
   
@@ -160,7 +160,7 @@
   <path d="M22 8.82a15 15 0 0 0-11.288-3.764" />
   <path d="m2 2 20 20" />
 </svg>
-<span>Offline. Showing what you last saw at <time datetime="2026-12-17T21:02:00Z" title="21:02 UTC">23:02</time>. Actions wait until you reconnect.</span></div></section>
+<span>Offline. Showing what you last saw at <time datetime="2026-12-17T21:02:00Z" data-f="time" title="Thu 17 Dec 2026 21:02 UTC">23:02</time>. Actions wait until you reconnect.</span></div></section>
 <section class="section"><h2 class="h3">Reconnecting</h2><div class="netbar re" role="status"><svg class="i" aria-hidden="true" focusable="false"
   class="lucide lucide-refresh-cw"
   xmlns="http://www.w3.org/2000/svg"
@@ -209,7 +209,7 @@
 >
   <path d="M20 6 9 17l-5-5" />
 </svg>
-<span>Back online. Your report was sent at <time datetime="2026-12-17T21:05:00Z" title="21:05 UTC">23:05</time>.</span></div></section>
+<span>Back online. Your report was sent at <time datetime="2026-12-17T21:05:00Z" data-f="time" title="Thu 17 Dec 2026 21:05 UTC">23:05</time>.</span></div></section>
 <section class="section"><h2 class="h3">Deep link after sign-in</h2><div class="notice"><svg class="i" aria-hidden="true" focusable="false"
   class="lucide lucide-log-in"
   xmlns="http://www.w3.org/2000/svg"
@@ -295,7 +295,7 @@
   <path d="m17 2-5 5-5-5" />
   <rect width="20" height="15" x="2" y="7" rx="2" />
 </svg>
-</span><b>Nothing on air right now</b><span class="small">Next broadcast: QF3, today 00:15.</span><button class="btn btn-sec btn-s" type="button"><svg class="i" aria-hidden="true" focusable="false"
+</span><b>Nothing on air right now</b><span class="small">Next broadcast: QF3, <time datetime="2026-12-17T22:15:00Z" data-f="day" title="Thu 17 Dec 2026 22:15 UTC">Fri 00:15</time>.</span><button class="btn btn-sec btn-s" type="button"><svg class="i" aria-hidden="true" focusable="false"
   class="lucide lucide-bell"
   xmlns="http://www.w3.org/2000/svg"
   
@@ -311,7 +311,7 @@
   <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
 </svg>
 Remind me</button></div></section>
-</div><p class="demo">Direction D v2 design candidate with demonstration data. Not the final name, brand or product. Times are shown in the viewer's time zone (demo: Cairo, GMT+2); the platform stores UTC.</p></div></main>
+</div><p class="demo">Direction D v2 design candidate with demonstration data. Not the final name, brand or product. Times are shown in the viewer's time zone (demo viewer: Cairo); the platform stores full UTC instants.</p></div></main>
 <nav class="bottomnav" aria-label="Main"><a href="home.html"><svg class="i" aria-hidden="true" focusable="false"
   class="lucide lucide-house"
   xmlns="http://www.w3.org/2000/svg"
@@ -397,5 +397,12 @@ Watch</a><a href="community.html"><svg class="i" aria-hidden="true" focusable="f
   <path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
   <path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1" />
 </svg>
-Community</a></nav>
+Community</a></nav><script>(function(){const z=new URLSearchParams(location.search).get('tz')||'Africa/Cairo';
+const o={time:{hour:'2-digit',minute:'2-digit',hourCycle:'h23'},day:{weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'},date:{weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}};
+const full={weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:z};
+const city=z.split('/').pop().replace('_',' ');
+function run(root){root.querySelectorAll('time[data-f]').forEach(e=>{const d=new Date(e.getAttribute('datetime'));e.textContent=new Intl.DateTimeFormat('en-GB',{...o[e.dataset.f],timeZone:z}).format(d).replace(',','');
+e.setAttribute('aria-label',new Intl.DateTimeFormat('en-GB',full).format(d).replace(' at ',', ')+' '+city+' time')});root.querySelectorAll('[data-tzname]').forEach(e=>e.textContent='Your time ('+city+')')}
+window.__localize=run;run(document);
+addEventListener('resize',()=>{const a=document.activeElement;if(a&&a.matches('textarea,input'))(a.closest('.composer')||a).scrollIntoView({block:'nearest'})});new MutationObserver(m=>m.forEach(r=>r.addedNodes.forEach(n=>n.nodeType===1&&run(n)))).observe(document.body,{childList:true,subtree:true})})()</script>
 <script>if(location.search.includes('shoot'))document.body.classList.add('shooting')</script></body></html>

@@ -91,7 +91,7 @@
   <path d="m17 2-5 5-5-5" />
   <rect width="20" height="15" x="2" y="7" rx="2" />
 </svg>
-<span>Watch</span><span class="chip c-live" style="padding:0 6px;font-size:10px">Live</span></a><a href="community.html"><svg class="i" aria-hidden="true" focusable="false"
+<span>Watch</span><span class="chip c-live" style="padding:0 6px;font-size:10px">On air</span></a><a href="community.html"><svg class="i" aria-hidden="true" focusable="false"
   class="lucide lucide-messages-square"
   xmlns="http://www.w3.org/2000/svg"
   
@@ -169,7 +169,7 @@ Verified organizer</span></div><h1 class="h1">Delta Cups</h1><p class="small">We
   <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
   <path d="M2 12h20" />
 </svg>
-Your time (Cairo, GMT+2)</span></p></div><a class="btn btn-pri" href="#"><svg class="i" aria-hidden="true" focusable="false"
+<span data-tzname>Your time (Cairo)</span></span></p></div><a class="btn btn-pri" href="#"><svg class="i" aria-hidden="true" focusable="false"
   class="lucide lucide-plus"
   xmlns="http://www.w3.org/2000/svg"
   
@@ -277,7 +277,7 @@ Late</span><a class="btn btn-sec btn-s" href="#">Message both</a></li>
 <span class="grow"><b>5 matches waiting for one report</b><br><span class="small">Deadlines between 23:40 and 00:10 · reminders sent</span></span><a class="btn btn-sec btn-s" href="#">See list</a></li></ul></section>
 <div class="grid g-3"><section class="panel pb"><p class="label">Round 1</p><p class="score-l">41 / 64</p><p class="small">matches final</p><div class="meter" style="margin-top:8px"><i style="width:64%"></i></div></section>
 <section class="panel pb"><p class="label">Cases</p><p class="score-l">4</p><p class="small">2 unassigned · 2 with Omar.Ref</p></section><section class="panel pb"><p class="label">Registrations</p><p class="score-l">87 / 128</p><p class="small">12 to check</p></section></div>
-<p class="small">Organizer tools never include platform administration, and you can't decide cases involving your own clan.</p><p class="demo">Direction D v2 design candidate with demonstration data. Not the final name, brand or product. Times are shown in the viewer's time zone (demo: Cairo, GMT+2); the platform stores UTC.</p></div></main>
+<p class="small">Organizer tools never include platform administration, and you can't decide cases involving your own clan.</p><p class="demo">Direction D v2 design candidate with demonstration data. Not the final name, brand or product. Times are shown in the viewer's time zone (demo viewer: Cairo); the platform stores full UTC instants.</p></div></main>
 <nav class="bottomnav" aria-label="Main"><a href="home.html"><svg class="i" aria-hidden="true" focusable="false"
   class="lucide lucide-house"
   xmlns="http://www.w3.org/2000/svg"
@@ -363,5 +363,12 @@ Watch</a><a href="community.html"><svg class="i" aria-hidden="true" focusable="f
   <path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
   <path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1" />
 </svg>
-Community</a></nav>
+Community</a></nav><script>(function(){const z=new URLSearchParams(location.search).get('tz')||'Africa/Cairo';
+const o={time:{hour:'2-digit',minute:'2-digit',hourCycle:'h23'},day:{weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'},date:{weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}};
+const full={weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:z};
+const city=z.split('/').pop().replace('_',' ');
+function run(root){root.querySelectorAll('time[data-f]').forEach(e=>{const d=new Date(e.getAttribute('datetime'));e.textContent=new Intl.DateTimeFormat('en-GB',{...o[e.dataset.f],timeZone:z}).format(d).replace(',','');
+e.setAttribute('aria-label',new Intl.DateTimeFormat('en-GB',full).format(d).replace(' at ',', ')+' '+city+' time')});root.querySelectorAll('[data-tzname]').forEach(e=>e.textContent='Your time ('+city+')')}
+window.__localize=run;run(document);
+addEventListener('resize',()=>{const a=document.activeElement;if(a&&a.matches('textarea,input'))(a.closest('.composer')||a).scrollIntoView({block:'nearest'})});new MutationObserver(m=>m.forEach(r=>r.addedNodes.forEach(n=>n.nodeType===1&&run(n)))).observe(document.body,{childList:true,subtree:true})})()</script>
 <script>if(location.search.includes('shoot'))document.body.classList.add('shooting')</script></body></html>

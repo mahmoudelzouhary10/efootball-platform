@@ -11,7 +11,7 @@ USE = {
 
 
 def sw(name, var, use):
-    return f'<li class="obl"><span style="width:36px;height:36px;border-radius:8px;background:var({var});box-shadow:inset 0 0 0 1px var(--line-2);flex:none"></span><span class="grow"><b>{name}</b> <code class="small">{var}</code><br><span class="small">{use}</span></span></li>'
+    return f'<li class="obl"><span data-swatch style="width:36px;height:36px;border-radius:8px;background:var({var});box-shadow:inset 0 0 0 1px var(--line-2);flex:none"></span><span class="grow"><b>{name}</b> <code class="small">{var}</code><br><span class="small">{use}</span></span></li>'
 
 
 def sec(id_, title, inner, note=""):
@@ -30,7 +30,7 @@ def components():
 <p class="small">Scores use Archivo at 66% width with tabular numbers, so 1–1 and 10–11 keep their place.</p>"""
     btns = f"""<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn btn-pri">Primary</button><button class="btn btn-act">{icon('log-in')}Your action</button><button class="btn btn-sec">Secondary</button><button class="btn btn-ghost">Ghost</button><button class="btn btn-danger">{icon('square')}Danger</button><button class="btn btn-pri" disabled>Disabled</button><button class="btn btn-pri" aria-busy="true">{icon('loader-circle')}Sending…</button></div>
 <p class="small">Chalk is the default primary. Signal teal is used only for the action the match state asks of you (check in, report), so it stands out from everything else on the page.</p>"""
-    board = f"""<div class="board" style="--h1:#c8962a;--a1:#d8682b;border-radius:12px"><span class="band h"></span><span class="band a"></span><div class="side2">{crest('PHR',40)}<div class="nm2" style="font-size:22px">Pharaohs FC</div></div><div class="mid2"><span class="score-l">2–1</span><span class="small">so far · not final</span></div><div class="side2 a">{crest('DSH',40)}<div class="nm2" style="font-size:22px">Desert Hawks</div></div></div>
+    board = f"""<div class="board" style="border-radius:12px"><span class="band h"></span><span class="band a"></span><div class="side2">{crest('PHR',40)}<div class="nm2" style="font-size:22px">Pharaohs FC</div></div><div class="mid2"><span class="score-l">2–1</span><span class="small">so far · not final</span></div><div class="side2 a">{crest('DSH',40)}<div class="nm2" style="font-size:22px">Desert Hawks</div></div></div>
 <p class="small">Matchday scoreboard: each side carries its club colour band. The middle label always says whether the score is final.</p>"""
     cov = f"""<div class="grid g-2" style="gap:12px"><div class="cover card" style="--cc1:#8a1c24;--cc2:#1d1a18"><div class="cv-in"><div>{chip('gold','Official','badge-check')}</div><div><div class="cv-t">Arab Clan Cup</div><div class="cv-s">Season 1</div></div></div></div><div class="cover card" style="--cc1:#3c4a12;--cc2:#141a0b"><div class="cv-in"><div>{chip('act','Verified organizer','badge-check')}</div><div><div class="cv-t">A very long competition name for testing</div><div class="cv-s">Wraps, never truncates</div></div></div></div></div>
 <p class="small">Competition cover: the organizer picks two colours; the pitch geometry and type are generated, so every event looks designed without uploading art. An uploaded banner can replace the colour field.</p>"""

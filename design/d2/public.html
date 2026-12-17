@@ -91,7 +91,7 @@
   <path d="m17 2-5 5-5-5" />
   <rect width="20" height="15" x="2" y="7" rx="2" />
 </svg>
-<span>Watch</span><span class="chip c-live" style="padding:0 6px;font-size:10px">Live</span></a><a href="community.html"><svg class="i" aria-hidden="true" focusable="false"
+<span>Watch</span><span class="chip c-live" style="padding:0 6px;font-size:10px">On air</span></a><a href="community.html"><svg class="i" aria-hidden="true" focusable="false"
   class="lucide lucide-messages-square"
   xmlns="http://www.w3.org/2000/svg"
   
@@ -128,7 +128,7 @@
 Watch live</a></div>
 <div class="statrow"><span><b>212</b><span class="small">clans</span></span><span><b>4,860</b><span class="small">players</span></span><span><b>38</b><span class="small">competitions running</span></span></div></div>
 <div><div class="video" role="img" aria-label="Live video: QF1 · Pharaohs FC v Desert Hawks"><div class="pitch"></div>
-<div class="bugpos"><div class="scorebug cut"><span><span class="crest" style="--c1:#c8962a;--c2:#1a1a1a;--cs:20px" aria-hidden="true"></span>PHR</span><span class="sc">2 – 1</span><span>DSH<span class="crest" style="--c1:#d8682b;--c2:#2b2b2b;--cs:20px" aria-hidden="true"></span></span><span class="st">G4 of 5</span></div><span class="ingame"><b>Game 4</b> 1–0 <em>63'</em><i>Unofficial, set by the broadcast team</i></span></div>
+<div class="bugpos"><div class="scorebug cut"><span><img class="crest" src="crests/PHR.svg" width="20" height="20" alt="" style="--cs:20px">PHR</span><span class="sc" data-overlay>2 – 1</span><span>DSH<img class="crest" src="crests/DSH.svg" width="20" height="20" alt="" style="--cs:20px"></span><span class="st">G4 of 5</span></div><span class="ingame"><b>Game 4</b> 1–0 <em>63'</em><i>Unofficial, set by the broadcast team</i></span></div>
 <div class="vctl"><button class="iconbtn" type="button" aria-label="Pause"><svg class="i" aria-hidden="true" focusable="false"
   class="lucide lucide-pause"
   xmlns="http://www.w3.org/2000/svg"
@@ -297,6 +297,13 @@ Verified organizer</span></div>
   <rect width="20" height="15" x="2" y="7" rx="2" />
 </svg>
 <h2 class="h3">Big matches on air</h2><p class="small">Selected matches are broadcast with commentary, live chat and replays.</p></div></section>
-<p class="demo">Direction D v2 design candidate with demonstration data. Not the final name, brand or product. Times are shown in the viewer's time zone (demo: Cairo, GMT+2); the platform stores UTC.</p></div></main>
-
+<p class="demo">Direction D v2 design candidate with demonstration data. Not the final name, brand or product. Times are shown in the viewer's time zone (demo viewer: Cairo); the platform stores full UTC instants.</p></div></main>
+<script>(function(){const z=new URLSearchParams(location.search).get('tz')||'Africa/Cairo';
+const o={time:{hour:'2-digit',minute:'2-digit',hourCycle:'h23'},day:{weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'},date:{weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}};
+const full={weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:z};
+const city=z.split('/').pop().replace('_',' ');
+function run(root){root.querySelectorAll('time[data-f]').forEach(e=>{const d=new Date(e.getAttribute('datetime'));e.textContent=new Intl.DateTimeFormat('en-GB',{...o[e.dataset.f],timeZone:z}).format(d).replace(',','');
+e.setAttribute('aria-label',new Intl.DateTimeFormat('en-GB',full).format(d).replace(' at ',', ')+' '+city+' time')});root.querySelectorAll('[data-tzname]').forEach(e=>e.textContent='Your time ('+city+')')}
+window.__localize=run;run(document);
+addEventListener('resize',()=>{const a=document.activeElement;if(a&&a.matches('textarea,input'))(a.closest('.composer')||a).scrollIntoView({block:'nearest'})});new MutationObserver(m=>m.forEach(r=>r.addedNodes.forEach(n=>n.nodeType===1&&run(n)))).observe(document.body,{childList:true,subtree:true})})()</script>
 <script>if(location.search.includes('shoot'))document.body.classList.add('shooting')</script></body></html>
