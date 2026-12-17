@@ -114,7 +114,8 @@ Not verified here: the CI `docker-dev-env` job (no Docker in this workspace), Li
 - **Staff sign-in alerts compare browser and system only**, not location.
 - **Step-up and MFA are not offered to the future Flutter app** (bearer tokens, O-29) yet.
 
-- **Phase 02 limitations:**
+- **Phase 02 limitations** (full list: `integration/phase-02.md`):
+  - Revocation is per Game ID, not per person; banning a person is the sanctions system (Phase 06/07).
   - A Game ID taken by a squatter can be re-verified or revoked after a conflict claim, but nothing releases it to the claimant (O-123).
   - Account sharing can't be detected.
   - Evidence recordings are links, not uploads.
