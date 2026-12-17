@@ -2,26 +2,27 @@
 
 **Read this first in any new session.** It is the single place that says where the project stands. Update it at every meaningful milestone.
 
-- **Last updated:** 17 Dec 2026, by Claude.
+- **Last updated:** 18 Dec 2026, by Claude.
 - **Stage:** **Phase 02 complete on `main`.** P02-01 to P02-05 merged at `1c6cd8c` (PR #2, O-124); **P02-06 merged at `a9a80f2` (PR #4, 17 Dec 2026, owner's conditional approval, every condition checked first).** CI passed on `main` (`check` and `docker-dev-env`, e2e 83/83). Not deployed.
-  - **Game ID privacy** (owner policy, 17 Dec 2026: public profiles show the verification status only) is on `feat/game-id-privacy`, in its own **draft PR, not to be merged without approval**. See `integration/game-id-privacy.md`.
+  - **Game ID privacy merged at `c9e71e7` (PR #5, 18 Dec 2026, owner's conditional approval, every condition checked first).** Public profiles and rosters show the verification status only. See `integration/game-id-privacy.md`.
+  - **Phase 03 decisions approved 18 Dec 2026:** O-16 B, O-13 C (narrower result permission), O-9 B. **Phase 03 plan** on `docs/phase-03-plan` (`roadmap/phase-03-plan.md`), in a draft PR, **waiting for the owner's approval. No Phase 03 code or migration until then.**
   - O-1 approved on 17 Dec 2026: Direction D v2 with the owner's corrections, applied on `design/exploration` (`design/d2`, not merged).
   - Draft PR #3 (an earlier tracker update) is left untouched; this branch supersedes its content.
 - **Owner decisions approved on 16 Dec 2026:** O-4 (sequence), O-45 (pg-boss, after the transactional test passed), O-111 with O-40 and O-11 (governance Model A, MFA, owner role), O-8 (roles added progressively), and all 13 Phase 01 tasks.
 
 ## 1. Where things are
 
-| Item                  | Value                                                                                                                                                                                                                      |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Production branch     | `main` at **`a9a80f2`**: P02-06 merged on 17 Dec 2026 (PR #4, merge commit; its tree equals the tested `4d43643`). P02-01 to P02-05 were `1c6cd8c` (PR #2), Phase 01 `c755122` (PR #1). CI passed on `main`. Not deployed. |
-| Implementation branch | `feat/game-id-privacy`, from `a9a80f2`. Draft PR, not merged, not deployed.                                                                                                                                                |
-| Design branch         | `design/exploration`: directions A to D, D v2 and its corrections. Never merged.                                                                                                                                           |
-| Documentation branch  | `docs/strategic-review` (fully contained in the implementation branch)                                                                                                                                                     |
-| Deployed              | Nothing. No paid service is active.                                                                                                                                                                                        |
+| Item                  | Value                                                                                                                                                                                                                                                                                                                                  |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Production branch     | `main` at **`c9e71e7`**: Game ID privacy merged on 18 Dec 2026 (PR #5, merge commit; its tree equals the tested `d169797`). P02-06 was `a9a80f2` (PR #4), P02-01 to P02-05 `1c6cd8c` (PR #2), Phase 01 `c755122` (PR #1). CI passed on `main` (run 50178544797: `check` and `docker-dev-env`; e2e 85 passed, 5 skipped). Not deployed. |
+| Implementation branch | None open. Phase 03 implementation waits for the owner's approval of the plan.                                                                                                                                                                                                                                                         |
+| Design branch         | `design/exploration`: directions A to D, D v2 and its corrections. Never merged.                                                                                                                                                                                                                                                       |
+| Documentation branch  | `docs/phase-03-plan`, from `c9e71e7`: Phase 03 plan and the recorded O-16, O-13, O-9 decisions. Draft PR, not merged.                                                                                                                                                                                                                  |
+| Deployed              | Nothing. No paid service is active.                                                                                                                                                                                                                                                                                                    |
 
 ## 2. Verified results
 
-**Game ID privacy, 18 Dec 2026, on `feat/game-id-privacy` (PR #5; local runs, then GitHub CI on the PR head):**
+**Game ID privacy, 18 Dec 2026, PR #5 (merged at `c9e71e7`). GitHub CI on the final head `d169797`: `check` and `docker-dev-env` passed; contracts 25/25, web unit 15/15, API 316/316, e2e 85 passed and 5 skipped. Local runs:**
 
 | Check                                                                  | Result                                                                                        |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -162,16 +163,18 @@ Not verified here: the CI `docker-dev-env` job (no Docker in this workspace), Li
 
 ## 6. Outstanding decisions
 
-- **Decided 17 Dec 2026:** O-124 (merged separately), O-1 (Direction D v2 with corrections).
+- **Decided 18 Dec 2026:** O-16 B, O-13 C with the narrower result permission, O-9 B (full text in the decision register); PR #5 merge (Game ID privacy).
+- **Decided 17 Dec 2026:** O-124 (merged separately), O-1 (Direction D v2 with corrections), Game ID privacy policy.
 - **Owner proposals pending approval:** O-123, O-125, O-126, O-127, O-128 (text in the decision register). Not implemented.
 - **Still open:** O-18 (in-game facts; the live challenge stays off), O-106 (spectator-source test), O-31 (named moderators).
-- **Before Phase 03:** O-16, O-13, O-9. The decision package (options, recommendation, consequences) is in the Claude project, `claude/review/decisions/phase-03-decision-package.md`. Pending; nothing implemented.
+- **Needed during Phase 03 (`roadmap/phase-03-plan.md` §13):** approval of the plan; the multi-way playoff fallback; Community and Verified size caps (O-114); the default roster lock time.
+- **Pending for later phases, not assumed:** O-12 (decider participants, P06), O-21, O-23 to O-28 (P05).
 
 ## 7. Next recommended action
 
-1. The owner reviews the Game ID privacy draft PR and decides on merging it.
+1. The owner reviews the Phase 03 plan (`roadmap/phase-03-plan.md`, draft PR) and answers its §13.
 2. The owner decides the pending proposals (O-123, O-125 to O-128) and confirms O-18 and O-106.
-3. Phase 03 starts only with the owner's explicit approval.
+3. Phase 03 implementation starts only with the owner's explicit approval, PR by PR as in the plan §10.
 
 ## 8. How to run Phase 01 locally
 

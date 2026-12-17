@@ -143,12 +143,12 @@ The current spec covers 1, 3 and 4 well. Evidence (2) and staff accountability a
 
 ### 2.11 Unauthorized substitution (an ineligible player plays a clan game)
 
-|          |                                                                                                                                                      |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Prevent  | Lineups only from the locked roster. Game rooms name the two players. Only those players (or a captain) can submit for that game.                    |
-| Detect   | The opponent reports it, with evidence of the in-game name.                                                                                          |
-| Evidence | The in-game name on the result screen does not match the lineup player's verified Game ID. **This is why REC-050 asks for names on the screenshot.** |
-| Penalty  | The game is forfeited, and repeated cases mean a match forfeit.                                                                                      |
+|          |                                                                                                                                                                                                 |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prevent  | Lineups only from the locked roster. Game rooms name the two players. Only those two players can submit for that game (O-13, 18 Dec 2026: a captain, leader or co-leader only when playing it). |
+| Detect   | The opponent reports it, with evidence of the in-game name.                                                                                                                                     |
+| Evidence | The in-game name on the result screen does not match the lineup player's verified Game ID. **This is why REC-050 asks for names on the screenshot.**                                            |
+| Penalty  | The game is forfeited, and repeated cases mean a match forfeit.                                                                                                                                 |
 
 ### 2.12 Collusion and match fixing
 

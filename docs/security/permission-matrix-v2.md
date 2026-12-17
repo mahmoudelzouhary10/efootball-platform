@@ -36,11 +36,11 @@ Two rules keep the list from growing:
 
 ### Resource roles (no grant needed)
 
-| Role                           | Comes from                |
-| ------------------------------ | ------------------------- |
-| Participant (side player)      | Being in the match        |
-| Captain                        | Clan role plus nomination |
-| Clan leader, co-leader, member | Clan membership           |
+| Role                           | Comes from                                                                                         |
+| ------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Participant (side player)      | Being in the match                                                                                 |
+| Captain                        | Named by the clan leader, one per competition, from the locked roster (O-13, approved 18 Dec 2026) |
+| Clan leader, co-leader, member | Clan membership                                                                                    |
 
 **The result:**
 
@@ -114,15 +114,39 @@ Short names in the tables:
 
 ## 6. Results and evidence
 
-| Operation                    | Side player                    | Opponent               | Captain         | Assigned referee | Comp. mod                                         | Appeal              | Admin                            | Comm. mod | Bcast op         | Spectator |
-| ---------------------------- | ------------------------------ | ---------------------- | --------------- | ---------------- | ------------------------------------------------- | ------------------- | -------------------------------- | --------- | ---------------- | --------- |
-| Submit a claim               | own side                       | own side               | own side        | —                | —                                                 | —                   | —                                | **—**     | **—**            | —         |
-| Confirm or reject            | —                              | the other side's claim | own clan's game | —                | —                                                 | —                   | —                                | —         | —                | —         |
-| Upload evidence              | own                            | own                    | own side        | on request       | —                                                 | —                   | —                                | —         | —                | —         |
-| View evidence                | this game                      | this game              | this game       | ✓                | only if the case is assigned to them or escalated | in case             | in case, R, logged               | **—**     | **—**            | —         |
-| Overwrite or delete evidence | **— (nobody; revisions only)** |                        |                 |                  |                                                   |                     |                                  |           |                  |           |
-| Reverse a finalized result   | —                              | —                      | —               | —                | —                                                 | through appeal 🔐 R | ✓ 🔐 R ⏱ (notifies participants) | **—**     | **—**            | —         |
-| Manual broadcast score       | —                              | —                      | —               | —                | —                                                 | —                   | —                                | —         | provisional only | —         |
+| Operation                    | Side player                    | Opponent               | Captain                                        | Assigned referee | Comp. mod                                         | Appeal              | Admin                            | Comm. mod | Bcast op         | Spectator |
+| ---------------------------- | ------------------------------ | ---------------------- | ---------------------------------------------- | ---------------- | ------------------------------------------------- | ------------------- | -------------------------------- | --------- | ---------------- | --------- |
+| Submit a claim               | own game                       | own game               | **— (only as one of that game's two players)** | —                | —                                                 | —                   | —                                | **—**     | **—**            | —         |
+| Confirm or reject            | —                              | the other side's claim | **— (only as one of that game's two players)** | —                | —                                                 | —                   | —                                | —         | —                | —         |
+| Upload evidence              | own                            | own                    | **— (only as one of that game's two players)** | on request       | —                                                 | —                   | —                                | —         | —                | —         |
+| View evidence                | this game                      | this game              | this game                                      | ✓                | only if the case is assigned to them or escalated | in case             | in case, R, logged               | **—**     | **—**            | —         |
+| Overwrite or delete evidence | **— (nobody; revisions only)** |                        |                                                |                  |                                                   |                     |                                  |           |                  |           |
+| Reverse a finalized result   | —                              | —                      | —                                              | —                | —                                                 | through appeal 🔐 R | ✓ 🔐 R ⏱ (notifies participants) | **—**     | **—**            | —         |
+| Manual broadcast score       | —                              | —                      | —                                              | —                | —                                                 | —                   | —                                | —         | provisional only | —         |
+
+**O-13 (approved 18 Dec 2026), applied to this table:**
+
+- Only the two actual players of an individual game can submit, confirm or reject that game's score, and upload evidence for it. A captain, leader or co-leader can do so **only when personally playing that game**. Nobody can overwrite a player's report.
+- "View evidence" for the captain is unchanged ("this game"). O-13 does not expand anyone's access to private evidence or chats.
+- The official clan score is derived from finalized individual games, never entered by a clan official.
+- Ordinary automatic confirmation needs both players' valid matching reports, the required evidence, no open flags and permission under the rules. A contradiction opens one private case with both players and an assigned impartial official. Silence never awards a win. An authorized official rules with evidence, a cited rule and a written reason.
+
+### 6b. Clan entries in a competition (O-13 and O-9, approved 18 Dec 2026)
+
+| Operation                                           | Leader                                     | Co-leader            | Captain              | Member               |
+| --------------------------------------------------- | ------------------------------------------ | -------------------- | -------------------- | -------------------- |
+| Register the clan                                   | ✓                                          | ✓                    | —                    | —                    |
+| Edit the roster before lock                         | ✓                                          | ✓                    | —                    | —                    |
+| Withdraw the clan                                   | ✓                                          | —                    | —                    | —                    |
+| Appoint or revoke the captain (one per competition) | ✓                                          | —                    | —                    | —                    |
+| Manage the lineup before its deadline               | ✓ (an explicit override, before lock only) | ✓                    | ✓                    | —                    |
+| Flag a problem; open a clan-level challenge         | ✓                                          | ✓                    | ✓                    | —                    |
+| Appoint a substitute captain                        | —                                          | —                    | **—**                | —                    |
+| Submit, confirm or reject a game's score            | only when playing it                       | only when playing it | only when playing it | only when playing it |
+
+- The captain must be an eligible member of the locked roster, with no departure, at the moment of each action.
+- A departure (leave or kick, O-9) revokes captain powers in the same transaction, blocks new appearances for the old clan and blocks any other entry in the same competition. It never erases a claim or blocks the player's access to their own open case. A kick records its reason.
+- Every action is audited, permissions are checked inside the transaction, and a stale lineup version is refused.
 
 ## 7. Private conversations
 

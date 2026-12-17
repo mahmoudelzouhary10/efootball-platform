@@ -13,14 +13,15 @@ See [`tracker.md`](tracker.md). It is kept current; this index is not.
 
 ## Start here
 
-| Read first                                        | Document                                                                                                                     |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| **Where the project stands, and what to do next** | [**tracker.md**](tracker.md)                                                                                                 |
-| **The engineering backlog and phase order**       | [**roadmap/backlog.md**](roadmap/backlog.md)                                                                                 |
-| What the owner decided, and what is open          | [decisions/owner-decision-register-v2.md](decisions/owner-decision-register-v2.md) (Part 0: blocking, engineering, deferred) |
-| Release milestones and their criteria             | [roadmap/implementation-roadmap-v3.md](roadmap/implementation-roadmap-v3.md) §3                                              |
-| Every requirement from the owner                  | [specification/master-specification.md](specification/master-specification.md)                                               |
-| The summary of the strategic review               | [strategy/A-executive-summary.md](strategy/A-executive-summary.md)                                                           |
+| Read first                                               | Document                                                                                                                     |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Where the project stands, and what to do next**        | [**tracker.md**](tracker.md)                                                                                                 |
+| **The engineering backlog and phase order**              | [**roadmap/backlog.md**](roadmap/backlog.md)                                                                                 |
+| What the owner decided, and what is open                 | [decisions/owner-decision-register-v2.md](decisions/owner-decision-register-v2.md) (Part 0: blocking, engineering, deferred) |
+| Release milestones and their criteria                    | [roadmap/implementation-roadmap-v3.md](roadmap/implementation-roadmap-v3.md) §3                                              |
+| **Phase 03 plan (competition engine; pending approval)** | [roadmap/phase-03-plan.md](roadmap/phase-03-plan.md)                                                                         |
+| Every requirement from the owner                         | [specification/master-specification.md](specification/master-specification.md)                                               |
+| The summary of the strategic review                      | [strategy/A-executive-summary.md](strategy/A-executive-summary.md)                                                           |
 
 ## Documentation that existed before (unchanged)
 
