@@ -2,21 +2,21 @@
 
 **Read this first in any new session.** It is the single place that says where the project stands. Update it at every meaningful milestone.
 
-- **Last updated:** 16 Dec 2026, evening, by Claude.
-- **Stage:** **Phase 01 merged into `main` (`c755122`).** Phase 02 is implemented for P02-01 to P02-05 on `feat/phase-02-identity-organizers-pwa`.
-  - **Phase 02 is not complete:** P02-06 (design rollout) waits for O-1.
-  - Not merged, not deployed.
-  - Three design directions for O-1 are on the `design/exploration` branch.
+- **Last updated:** 17 Dec 2026, by Claude.
+- **Stage:** **Phase 02 (P02-01 to P02-05) merged into `main` (`1c6cd8c`, PR #2, O-124).** CI passed on `main` at `1c6cd8c`.
+  - **Phase 02 is not complete:** P02-06 (design rollout) waits for the owner's approval of Direction D (O-1).
+  - Not deployed.
+  - Design directions A, B, C and the refined Direction D (Competitive Arena) are on `design/exploration` (`design/d/`).
 - **Owner decisions approved on 16 Dec 2026:** O-4 (sequence), O-45 (pg-boss, after the transactional test passed), O-111 with O-40 and O-11 (governance Model A, MFA, owner role), O-8 (roles added progressively), and all 13 Phase 01 tasks.
 
 ## 1. Where things are
 
-| Item                  | Value                                                                                                                                 |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Production branch     | `main` at **`c755122`**: Phase 01 merged on 16 Dec 2026 (PR #1, merge commit), after every owner condition was checked. Not deployed. |
-| Implementation branch | `feat/phase-02-identity-organizers-pwa`, branched from `c755122`. Not merged, not deployed.                                           |
-| Documentation branch  | `docs/strategic-review` (fully contained in the implementation branch)                                                                |
-| Deployed              | Nothing. No paid service is active.                                                                                                   |
+| Item                  | Value                                                                                                                                                                                                                                                                        |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Production branch     | `main` at **`1c6cd8c`**: Phase 02 P02-01 to P02-05 merged on 17 Dec 2026 (PR #2, merge commit; tree equal to the tested `9b17971`), after every O-124 condition was checked. CI on `main`: passed (`check`, `docker-dev-env`). Phase 01 was `c755122` (PR #1). Not deployed. |
+| Implementation branch | `feat/phase-02-identity-organizers-pwa`: merged. P02-06 will start from `main` after O-1.                                                                                                                                                                                    |
+| Documentation branch  | `docs/strategic-review` (fully contained in the implementation branch)                                                                                                                                                                                                       |
+| Deployed              | Nothing. No paid service is active.                                                                                                                                                                                                                                          |
 
 ## 2. Verified results
 
@@ -132,17 +132,17 @@ Not verified here: the CI `docker-dev-env` job (no Docker in this workspace), Li
 
 ## 6. Outstanding decisions
 
-- **O-1:** choose a design direction (A Matchday, B Broadcast, C Clubhouse). This blocks P02-06.
+- **O-1:** approve the refined Direction D — Competitive Arena (`design/d/`, 20 screens and a component library), or ask for changes. This blocks P02-06.
 - **O-18:** confirm in the game what another player sees in User Details (team name, User ID) and the team-name length. Until then the live challenge stays off.
 - **New, O-123:** how to release a Game ID from a profile that doesn't own it after an upheld conflict.
-- **New, O-124:** whether to merge Phase 02 now without P02-06, or wait for P02-06.
+- **O-124:** decided 17 Dec 2026: P02-01 to P02-05 merged separately from P02-06.
 - **Before Phase 03:** O-16, O-13, O-9.
 
 ## 7. Next recommended action
 
-1. The owner chooses the design direction (O-1). P02-06 then follows.
-2. The owner confirms the in-game facts (O-18).
-3. With approval, the owner opens and merges the Phase 02 PR.
+1. The owner reviews Direction D (O-1). With approval, P02-06 starts from `main`.
+2. The owner confirms the in-game facts (O-18) and decides O-123.
+3. Phase 03 starts only with the owner's explicit approval.
 
 ## 8. How to run Phase 01 locally
 
