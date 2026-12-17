@@ -9,7 +9,7 @@ const server = http.createServer((req, res) => {
 }).listen(8792);
 const all = fs.readdirSync(__dirname).filter(f => f.endsWith('.html')).map(f => f.slice(0, -5));
 const pages = process.argv.length > 2 ? process.argv.slice(2) : all;
-const M = ['checkin','opp-wait','host','room','playing','report','sent','confirmed','conflict','noshow','disconnect','wrongopp','settings','accident','upload','offline','deadline','referee','decided','appeal','cancelled','reschedule'];
+const M = ['checkin','opp-wait','host','room','playing','report','sent','confirmed','conflict','noshow','disconnect','wrongopp','badsettings','accident','upload','offline','deadline','referee','decided','appeal','cancelled','reschedule'];
 const extra = {
   match: [[360, 780, ''], [430, 932, ''], ...M.map(h => [390, 844, h]), [1440, 900, 'conflict'], [1440, 900, 'room']],
   report: [[360, 780, ''], [430, 932, ''], ...['review','sending','failed','offline','done'].map(h => [390, 844, h]), [1440, 900, 'review']],

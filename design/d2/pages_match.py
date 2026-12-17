@@ -92,7 +92,7 @@ S = {
    you="Leave the room. Add a screenshot of the opponent's User Details if you have one.",
    actions=[("act","image-plus","Add screenshot"),("sec","message-circle","Message the referee")],
    bar=[("sec","message-circle",""),("act","image-plus","Add screenshot")], extra=""),
- "settings": dict(chip="review", title="Room settings were wrong", step=3,
+ "badsettings": dict(chip="review", title="Room settings were wrong", step=3,
    happened="You reported that extra time was off, but this competition's rules require it on.",
    next="Before kick-off: leave, and the host recreates the room. After kick-off: the referee decides whether the game stands or is replayed.",
    you="Tell us when you noticed. The referee replies in the match chat.",
@@ -151,7 +151,7 @@ S = {
 GROUPS = [("Before the match", [("scheduled","Scheduled"),("reschedule","Reschedule proposed"),("cancelled","Cancelled")]),
           ("Getting ready", [("checkin","Check-in open"),("opp-wait","Waiting for opponent"),("host","You host"),("room","Room ready (guest)")]),
           ("Playing and reporting", [("playing","In progress"),("report","Report needed"),("sent","Awaiting opponent"),("offline","Offline, queued"),("upload","Upload failed")]),
-          ("Problems", [("noshow","No-show"),("disconnect","Disconnection"),("wrongopp","Wrong opponent"),("settings","Wrong settings"),("accident","Wrong score sent"),("deadline","Deadline passed")]),
+          ("Problems", [("noshow","No-show"),("disconnect","Disconnection"),("wrongopp","Wrong opponent"),("badsettings","Wrong settings"),("accident","Wrong score sent"),("deadline","Deadline passed")]),
           ("Resolution", [("confirmed","Confirmed"),("conflict","Reports differ"),("referee","Referee reviewing"),("decided","Referee decision"),("appeal","Appeal")])]
 
 STEPS = ["Scheduled", "Check-in", "Room", "Play", "Report", "Result"]
