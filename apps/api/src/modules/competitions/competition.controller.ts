@@ -17,6 +17,12 @@ import {
   ManageEntryListResponse,
   NewRuleVersionInput,
   withdrawEntrySchema,
+  setSeedsSchema,
+  SetSeedsInput,
+  runDrawSchema,
+  RunDrawInput,
+  CompetitionDrawResponse,
+  RedrawRequestItem,
   registerClanSchema,
   RegisterClanInput,
   rosterPlayerSchema,
@@ -38,6 +44,7 @@ import { CompetitionService } from './competition.service';
 import { RuleExceptionService } from './rule-exception.service';
 import { EntryService } from './entry.service';
 import { ClanEntryService } from './clan-entry.service';
+import { DrawService } from './draw.service';
 
 /**
  * Competitions (P03-02). Public pages under /competitions; organizer and staff tools under
@@ -51,6 +58,7 @@ export class CompetitionController {
     private readonly exceptions: RuleExceptionService,
     private readonly entries: EntryService,
     private readonly clanEntries: ClanEntryService,
+    private readonly draws: DrawService,
   ) {}
 
   /** Public listing: published, publicly listed competitions. */
@@ -464,5 +472,93 @@ export class CompetitionController {
     @Body(new ZodPipe(entryDecisionSchema)) body: { reason: string },
   ): Promise<ManageEntryItem> {
     return this.clanEntries.staffWithdraw(auth, slug, id, body.reason);
+  }
+
+  // ── seeding, draws and redraws (P03-06) ────────────────────────────────────
+
+  @Post('competitions/:slug/start-seeding')
+  @HttpCode(200)
+  startSeeding(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Body(new ZodPipe(competitionTransitionSchema)) body: { version: number },
+  ): Promise<CompetitionManageResponse> {
+    return this.draws.startSeeding(auth, slug, body.version);
+  }
+
+  @Post('competitions/:slug/seeds')
+  @HttpCode(200)
+  setSeeds(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Body(new ZodPipe(setSeedsSchema)) body: SetSeedsInput,
+  ): Promise<CompetitionManageResponse> {
+    return this.draws.setSeeds(auth, slug, body);
+  }
+
+  @Post('competitions/:slug/seeds/publish')
+  @HttpCode(200)
+  publishSeeds(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Body(new ZodPipe(competitionTransitionSchema)) body: { version: number },
+  ): Promise<CompetitionManageResponse> {
+    return this.draws.publishSeeds(auth, slug, body.version);
+  }
+
+  @Post('competitions/:slug/draw')
+  @HttpCode(200)
+  runDraw(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Body(new ZodPipe(runDrawSchema)) body: RunDrawInput,
+  ): Promise<CompetitionDrawResponse> {
+    return this.draws.draw(auth, slug, body);
+  }
+
+  /** Public: seeds, every draw revision with inputs and randomness, and the current fixtures. */
+  @Public()
+  @Get('competitions/:slug/draw')
+  drawView(@Param('slug') slug: string): Promise<CompetitionDrawResponse> {
+    return this.draws.publicDraw(slug);
+  }
+
+  @Post('competitions/:slug/redraw-requests')
+  @HttpCode(201)
+  requestRedraw(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Body(new ZodPipe(competitionReasonSchema)) body: { reason: string },
+  ): Promise<RedrawRequestItem> {
+    return this.draws.requestRedraw(auth, slug, body.reason);
+  }
+
+  @Get('admin/redraw-requests')
+  @RequirePermissions(Permission.RULE_EXCEPTION_DECIDE)
+  redrawQueue(): Promise<RedrawRequestItem[]> {
+    return this.draws.redrawQueue();
+  }
+
+  @Post('admin/redraw-requests/:id/approve')
+  @HttpCode(200)
+  @RequirePermissions(Permission.RULE_EXCEPTION_DECIDE)
+  @RequireStepUp()
+  approveRedraw(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(competitionReasonSchema)) body: { reason: string },
+  ): Promise<RedrawRequestItem> {
+    return this.draws.decideRedraw(auth, id, 'approve', body.reason);
+  }
+
+  @Post('admin/redraw-requests/:id/reject')
+  @HttpCode(200)
+  @RequirePermissions(Permission.RULE_EXCEPTION_DECIDE)
+  rejectRedraw(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(competitionReasonSchema)) body: { reason: string },
+  ): Promise<RedrawRequestItem> {
+    return this.draws.decideRedraw(auth, id, 'reject', body.reason);
   }
 }

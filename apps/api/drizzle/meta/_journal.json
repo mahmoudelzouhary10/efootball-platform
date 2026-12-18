@@ -134,6 +134,13 @@
       "when": 1797567422817,
       "tag": "0018_clan_rosters",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797577148962,
+      "tag": "0019_draws",
+      "breakpoints": true
     }
   ]
 }

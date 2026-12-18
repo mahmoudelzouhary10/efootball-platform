@@ -1348,6 +1348,8 @@ export const entries = pgTable(
     checkInNote: text('check_in_note'),
     /** Clan entries (P03-05): editable before the lock, incomplete if below the minimum at lock. */
     rosterState: text('roster_state').$type<'editable' | 'incomplete' | 'locked'>(),
+    /** Manual seeding (P03-06): 1..s, published before the draw. */
+    seed: integer('seed'),
     version: integer('version').notNull().default(1),
   },
   (t) => [
@@ -1381,6 +1383,10 @@ export const entries = pgTable(
     uniqueIndex('uq_entry_clan_active')
       .on(t.competitionId, t.clanId)
       .where(sql`${t.status} IN ('pending', 'confirmed', 'waitlisted')`),
+    uniqueIndex('uq_entry_seed')
+      .on(t.competitionId, t.seed)
+      .where(sql`${t.seed} IS NOT NULL AND ${t.status} = 'confirmed'`),
+    check('ck_entry_seed', sql`${t.seed} IS NULL OR ${t.seed} >= 1`),
     uniqueIndex('uq_entry_waitlist_seq').on(t.competitionId, t.waitlistSeq),
     index('ix_entry_competition').on(t.competitionId, t.status),
   ],
@@ -1534,5 +1540,186 @@ export const competitionStaff = pgTable(
       'ck_competition_staff_revoke',
       sql`(${t.revokedAt} IS NULL) = (${t.revokeReason} IS NULL)`,
     ),
+  ],
+);
+
+// ── Stages, draws and fixtures (P03-06) ─────────────────────────────────────
+
+export type StageType = 'single_elimination' | 'round_robin' | 'groups' | 'knockout';
+export type StageStatus = 'pending' | 'drawn' | 'in_progress' | 'completed';
+
+export const stages = pgTable(
+  'stages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    competitionId: uuid('competition_id')
+      .notNull()
+      .references(() => competitions.id, { onDelete: 'cascade' }),
+    order: smallint('order').notNull(),
+    type: text('type').$type<StageType>().notNull(),
+    config: jsonb('config').$type<Record<string, unknown>>().notNull(),
+    status: text('status').$type<StageStatus>().notNull().default('pending'),
+    authoritativeDrawRevision: smallint('authoritative_draw_revision'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('uq_stage_order').on(t.competitionId, t.order),
+    check(
+      'ck_stage_type',
+      sql`${t.type} IN ('single_elimination', 'round_robin', 'groups', 'knockout')`,
+    ),
+    check('ck_stage_status', sql`${t.status} IN ('pending', 'drawn', 'in_progress', 'completed')`),
+    check(
+      'ck_stage_authoritative',
+      sql`(${t.status} = 'pending') = (${t.authoritativeDrawRevision} IS NULL)`,
+    ),
+  ],
+);
+
+/** A redraw follows the approved exception policy: requested with a reason, decided by another person. */
+export const redrawRequests = pgTable(
+  'redraw_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    competitionId: uuid('competition_id')
+      .notNull()
+      .references(() => competitions.id, { onDelete: 'cascade' }),
+    /** The authoritative revision when the request was made; a stale request cannot be approved. */
+    fromRevision: smallint('from_revision').notNull(),
+    requestedBy: uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
+    reason: text('reason').notNull(),
+    status: text('status')
+      .$type<'pending' | 'approved' | 'rejected' | 'withdrawn'>()
+      .notNull()
+      .default('pending'),
+    decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'restrict' }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionReason: text('decision_reason'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('uq_redraw_request_pending')
+      .on(t.competitionId)
+      .where(sql`${t.status} = 'pending'`),
+    check(
+      'ck_redraw_request_status',
+      sql`${t.status} IN ('pending', 'approved', 'rejected', 'withdrawn')`,
+    ),
+    check(
+      'ck_redraw_request_decided',
+      sql`(${t.status} IN ('approved', 'rejected')) = (${t.decidedBy} IS NOT NULL AND ${t.decidedAt} IS NOT NULL AND ${t.decisionReason} IS NOT NULL)`,
+    ),
+    check(
+      'ck_redraw_request_decider',
+      sql`${t.decidedBy} IS NULL OR ${t.decidedBy} IS DISTINCT FROM ${t.requestedBy}`,
+    ),
+  ],
+);
+
+/** Insert-only: one row per draw revision of a stage. */
+export const draws = pgTable(
+  'draws',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    stageId: uuid('stage_id')
+      .notNull()
+      .references(() => stages.id, { onDelete: 'cascade' }),
+    revision: smallint('revision').notNull(),
+    algorithm: text('algorithm').notNull(),
+    algorithmVersion: text('algorithm_version').notNull(),
+    /** 32 bytes from a CSPRNG, published with the result. */
+    randomness: text('randomness').notNull(),
+    inputs: jsonb('inputs').$type<Record<string, unknown>>().notNull(),
+    result: jsonb('result').$type<Record<string, unknown>>().notNull(),
+    /** The caller's key: a retried request returns the same draw instead of drawing again. */
+    requestKey: uuid('request_key').notNull(),
+    performedBy: uuid('performed_by').references(() => users.id, { onDelete: 'set null' }),
+    performedAt: timestamp('performed_at', { withTimezone: true }).notNull(),
+    redrawRequestId: uuid('redraw_request_id').references(() => redrawRequests.id, {
+      onDelete: 'restrict',
+    }),
+    supersedesRevision: smallint('supersedes_revision'),
+  },
+  (t) => [
+    uniqueIndex('uq_draw_revision').on(t.stageId, t.revision),
+    uniqueIndex('uq_draw_request_key').on(t.stageId, t.requestKey),
+    // At most two redraws per stage.
+    check('ck_draw_revision', sql`${t.revision} BETWEEN 1 AND 3`),
+    check('ck_draw_randomness', sql`${t.randomness} ~ '^[0-9a-f]{64}$'`),
+    check(
+      'ck_draw_redraw',
+      sql`(${t.revision} = 1) = (${t.redrawRequestId} IS NULL AND ${t.supersedesRevision} IS NULL)`,
+    ),
+    check(
+      'ck_draw_supersedes',
+      sql`${t.supersedesRevision} IS NULL OR ${t.supersedesRevision} = ${t.revision} - 1`,
+    ),
+  ],
+);
+
+export type FixtureStatus = 'awaiting_sources' | 'scheduled' | 'bye' | 'retired';
+
+/** A fixture's side: an entry, the winner of another fixture, a group place, or a bye. */
+export type FixtureSource =
+  | { entry: string }
+  | { winner_of: string }
+  | { group_rank: [string, number, number] }
+  | { bye: true };
+
+export const fixtures = pgTable(
+  'fixtures',
+  {
+    id: uuid('id').primaryKey(),
+    stageId: uuid('stage_id')
+      .notNull()
+      .references(() => stages.id, { onDelete: 'cascade' }),
+    drawRevision: smallint('draw_revision').notNull(),
+    round: smallint('round').notNull(),
+    groupNo: smallint('group_no').notNull().default(0),
+    position: smallint('position').notNull(),
+    leg: smallint('leg').notNull().default(1),
+    /** The engine's stable key, e.g. `R2-M1` or `GAL1-R3-M2`. */
+    key: text('key').notNull(),
+    homeEntryId: uuid('home_entry_id').references(() => entries.id, { onDelete: 'restrict' }),
+    awayEntryId: uuid('away_entry_id').references(() => entries.id, { onDelete: 'restrict' }),
+    homeSource: jsonb('home_source').$type<FixtureSource>().notNull(),
+    awaySource: jsonb('away_source').$type<FixtureSource>().notNull(),
+    status: text('status').$type<FixtureStatus>().notNull(),
+    windowOpensAt: timestamp('window_opens_at', { withTimezone: true }).notNull(),
+    windowClosesAt: timestamp('window_closes_at', { withTimezone: true }).notNull(),
+    retiredAt: timestamp('retired_at', { withTimezone: true }),
+    retiredByRevision: smallint('retired_by_revision'),
+    version: integer('version').notNull().default(1),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('uq_fixture_position')
+      .on(t.stageId, t.round, t.groupNo, t.position)
+      .where(sql`${t.retiredAt} IS NULL`),
+    uniqueIndex('uq_fixture_key').on(t.stageId, t.drawRevision, t.key),
+    index('ix_fixtures_home').on(t.homeEntryId),
+    index('ix_fixtures_away').on(t.awayEntryId),
+    check(
+      'ck_fixture_status',
+      sql`${t.status} IN ('awaiting_sources', 'scheduled', 'bye', 'retired')`,
+    ),
+    check(
+      'ck_fixture_sides',
+      sql`${t.homeEntryId} IS DISTINCT FROM ${t.awayEntryId} OR ${t.homeEntryId} IS NULL`,
+    ),
+    check(
+      'ck_fixture_bye',
+      sql`${t.status} <> 'bye' OR (${t.homeEntryId} IS NOT NULL AND ${t.awayEntryId} IS NULL)`,
+    ),
+    check(
+      'ck_fixture_scheduled',
+      sql`${t.status} <> 'scheduled' OR (${t.homeEntryId} IS NOT NULL AND ${t.awayEntryId} IS NOT NULL)`,
+    ),
+    check(
+      'ck_fixture_retired',
+      sql`(${t.status} = 'retired') = (${t.retiredAt} IS NOT NULL AND ${t.retiredByRevision} IS NOT NULL)`,
+    ),
+    check('ck_fixture_window', sql`${t.windowClosesAt} > ${t.windowOpensAt}`),
+    check('ck_fixture_numbers', sql`${t.round} >= 1 AND ${t.groupNo} >= 0 AND ${t.position} >= 1`),
   ],
 );

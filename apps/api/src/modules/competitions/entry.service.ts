@@ -417,6 +417,25 @@ export class EntryService {
    * check in are withdrawn before the draw (no fixture exists: no match, no result, no loss); their
    * places go to checked-in waiting entries in order, after their eligibility is checked again.
    */
+  /**
+   * Seeding (and the draw) can only start once every registration is decided. The approve and
+   * reject routes stay open until then, so this never leaves an entry stuck.
+   */
+  async expectNoPending(tx: DbExecutor, competitionId: string): Promise<void> {
+    const pending = await tx
+      .select({ id: entries.id })
+      .from(entries)
+      .where(and(eq(entries.competitionId, competitionId), eq(entries.status, 'pending')));
+    if (pending.length) {
+      throw new AppError(
+        409,
+        ErrorCode.COMPETITION_STATE,
+        `${pending.length} pending registrations must be approved or rejected first`,
+        { entries: pending.map((p) => p.id) },
+      );
+    }
+  }
+
   async closeCheckIn(auth: AuthContext, slug: string, version: number) {
     const id = await this.db.transaction(async (tx) => {
       const { c, actor } = await this.competitionsSvc.lockForChange(auth, slug, tx, [...MANAGERS]);
@@ -430,6 +449,8 @@ export class EntryService {
           'Check-in closes at the published time',
         );
       }
+      // Pending registrations are decided first: approval and rejection end at seeding.
+      await this.expectNoPending(tx, c.id);
       const unchecked = await tx
         .select()
         .from(entries)
