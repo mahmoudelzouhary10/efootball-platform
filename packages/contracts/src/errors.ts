@@ -122,6 +122,12 @@ export const ErrorCode = {
   REDRAW_LIMIT: 'REDRAW_LIMIT',
   /** Seeds are published and can no longer change. */
   SEEDS_PUBLISHED: 'SEEDS_PUBLISHED',
+  /** The fixture already has a different final result; only an official correction changes it. */
+  RESULT_CONFLICT: 'RESULT_CONFLICT',
+  /** The fixture cannot take a result: a bye, void, retired, or waiting for its sides. */
+  FIXTURE_NOT_PLAYABLE: 'FIXTURE_NOT_PLAYABLE',
+  /** The group's places are settled; its results and fixtures no longer change. */
+  GROUP_LOCKED: 'GROUP_LOCKED',
   /** Kicking a player from a locked competition roster needs a written reason (O-9). */
   KICK_REASON_REQUIRED: 'KICK_REASON_REQUIRED',
 } as const;
