@@ -1,7 +1,9 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
+  foreignKey,
   date,
   customType,
   index,
@@ -14,6 +16,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
 /**
@@ -1022,5 +1025,246 @@ export const organizerAppeals = pgTable(
       sql`${t.decidedBy} IS NULL OR (${t.decidedBy} <> ${t.userId} AND ${t.decidedBy} IS DISTINCT FROM ${t.originalDecidedBy})`,
     ),
     uniqueIndex('uq_org_appeal_event').on(t.eventId),
+  ],
+);
+
+// ── competitions (P03-02; plan §1) ───────────────────────────────────────────
+
+/**
+ * Rule versions: insert-only (a trigger refuses UPDATE and DELETE). After the critical rules are
+ * frozen, a version whose critical hash differs from the previous one needs an approved rule
+ * exception (enforced by a trigger, plan §1.3).
+ */
+export const competitionRuleVersions = pgTable(
+  'competition_rule_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    competitionId: uuid('competition_id')
+      .notNull()
+      .references((): AnyPgColumn => competitions.id, { onDelete: 'cascade' }),
+    versionNo: integer('version_no').notNull(),
+    rules: jsonb('rules').$type<Record<string, unknown>>().notNull(),
+    criticalHash: text('critical_hash').notNull(),
+    changelog: text('changelog'),
+    exceptionId: uuid('exception_id').references((): AnyPgColumn => ruleExceptions.id, {
+      onDelete: 'restrict',
+    }),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('uq_rule_version').on(t.competitionId, t.versionNo),
+    check('ck_rule_version_no', sql`${t.versionNo} >= 1`),
+    check('ck_rule_version_changelog', sql`${t.versionNo} = 1 OR ${t.changelog} IS NOT NULL`),
+    check('ck_rule_version_hash', sql`${t.criticalHash} ~ '^[0-9a-f]{64}$'`),
+  ],
+);
+
+export const competitions = pgTable(
+  'competitions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizerUserId: uuid('organizer_user_id')
+      .notNull()
+      .references(() => organizerProfiles.userId, { onDelete: 'restrict' }),
+    name: text('name').notNull(),
+    slug: citext('slug').notNull(),
+    entryType: text('entry_type').$type<'individual' | 'clan'>().notNull(),
+    visibility: text('visibility').$type<'public' | 'unlisted'>().notNull(),
+    status: text('status').$type<CompetitionStatusValue>().notNull().default('draft'),
+    pausedFromStatus: text('paused_from_status').$type<CompetitionStatusValue>(),
+    cancelReason: text('cancel_reason'),
+    organizerTierAtCreation: text('organizer_tier_at_creation')
+      .$type<'community' | 'verified' | 'official'>()
+      .notNull(),
+    isOfficial: boolean('is_official').notNull().default(false),
+    isRated: boolean('is_rated').notNull().default(false),
+    requiresVerifiedGameId: boolean('requires_verified_game_id').notNull().default(false),
+    capacity: integer('capacity').notNull(),
+    confirmedCount: integer('confirmed_count').notNull().default(0),
+    waitlistEnabled: boolean('waitlist_enabled').notNull().default(true),
+    capacityReview: text('capacity_review')
+      .$type<'not_needed' | 'pending' | 'approved'>()
+      .notNull()
+      .default('not_needed'),
+    capacityReviewedBy: uuid('capacity_reviewed_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    /** The rule version the owner reviewed, and the workload it implied (capacity, format, games). */
+    capacityReviewedVersionNo: integer('capacity_reviewed_version_no'),
+    capacityReviewedWorkload: text('capacity_reviewed_workload'),
+    timezone: text('timezone').notNull(),
+    registrationOpensAt: timestamp('registration_opens_at', { withTimezone: true }).notNull(),
+    registrationClosesAt: timestamp('registration_closes_at', { withTimezone: true }).notNull(),
+    rosterLockAt: timestamp('roster_lock_at', { withTimezone: true }),
+    entryCheckInOpensAt: timestamp('entry_check_in_opens_at', { withTimezone: true }),
+    entryCheckInClosesAt: timestamp('entry_check_in_closes_at', { withTimezone: true }),
+    currentRuleVersionNo: integer('current_rule_version_no'),
+    rulesFrozenAt: timestamp('rules_frozen_at', { withTimezone: true }),
+    seedsPublishedAt: timestamp('seeds_published_at', { withTimezone: true }),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    version: integer('version').notNull().default(1),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('uq_competition_slug').on(t.slug),
+    index('ix_competition_organizer').on(t.organizerUserId),
+    index('ix_competition_listing')
+      .on(t.registrationOpensAt)
+      .where(sql`${t.visibility} = 'public' AND ${t.status} NOT IN ('draft', 'cancelled')`),
+    foreignKey({
+      name: 'fk_competition_current_rules',
+      columns: [t.id, t.currentRuleVersionNo],
+      foreignColumns: [competitionRuleVersions.competitionId, competitionRuleVersions.versionNo],
+    }),
+    check(
+      'ck_competition_status',
+      sql`${t.status} IN ('draft', 'published', 'registration_open', 'registration_closed', 'entry_check_in', 'seeding', 'drawn', 'in_progress', 'completed', 'archived', 'paused', 'cancelled')`,
+    ),
+    check(
+      'ck_competition_paused',
+      sql`(${t.status} = 'paused') = (${t.pausedFromStatus} IS NOT NULL)`,
+    ),
+    check(
+      'ck_competition_cancel',
+      sql`(${t.status} = 'cancelled') = (${t.cancelReason} IS NOT NULL)`,
+    ),
+    check('ck_competition_entry_type', sql`${t.entryType} IN ('individual', 'clan')`),
+    check('ck_competition_visibility', sql`${t.visibility} IN ('public', 'unlisted')`),
+    check(
+      'ck_competition_tier',
+      sql`${t.organizerTierAtCreation} IN ('community', 'verified', 'official')`,
+    ),
+    check(
+      'ck_competition_capacity_review',
+      sql`${t.capacityReview} IN ('not_needed', 'pending', 'approved')`,
+    ),
+    check('ck_competition_capacity', sql`${t.capacity} >= 2`),
+    check(
+      'ck_competition_confirmed',
+      sql`${t.confirmedCount} >= 0 AND ${t.confirmedCount} <= ${t.capacity}`,
+    ),
+    // O-122: official and rated competitions require a verified Game ID.
+    check(
+      'ck_competition_o122',
+      sql`NOT (${t.isOfficial} OR ${t.isRated}) OR ${t.requiresVerifiedGameId}`,
+    ),
+    check('ck_competition_window', sql`${t.registrationOpensAt} < ${t.registrationClosesAt}`),
+    check(
+      'ck_competition_roster_lock',
+      sql`${t.rosterLockAt} IS NULL OR (${t.entryType} = 'clan' AND ${t.rosterLockAt} >= ${t.registrationClosesAt})`,
+    ),
+    check(
+      'ck_competition_rules_present',
+      sql`${t.status} = 'draft' OR ${t.status} = 'cancelled' OR ${t.currentRuleVersionNo} IS NOT NULL`,
+    ),
+    check(
+      'ck_competition_published',
+      sql`${t.status} IN ('draft', 'cancelled') OR ${t.publishedAt} IS NOT NULL`,
+    ),
+    check(
+      'ck_competition_frozen',
+      sql`${t.status} IN ('draft', 'published', 'cancelled') OR ${t.rulesFrozenAt} IS NOT NULL`,
+    ),
+    check(
+      'ck_competition_review_before_publish',
+      sql`${t.status} IN ('draft', 'cancelled') OR ${t.capacityReview} <> 'pending'`,
+    ),
+    check('ck_competition_version', sql`${t.version} >= 1`),
+    check(
+      'ck_competition_capacity_approval',
+      sql`${t.capacityReview} <> 'approved' OR (${t.capacityReviewedVersionNo} IS NOT NULL AND ${t.capacityReviewedWorkload} IS NOT NULL)`,
+    ),
+  ],
+);
+
+export type CompetitionStatusValue =
+  | 'draft'
+  | 'published'
+  | 'registration_open'
+  | 'registration_closed'
+  | 'entry_check_in'
+  | 'seeding'
+  | 'drawn'
+  | 'in_progress'
+  | 'completed'
+  | 'archived'
+  | 'paused'
+  | 'cancelled';
+
+/** The approved versioned exception process; for critical changes after the freeze only. */
+export const ruleExceptions = pgTable(
+  'rule_exceptions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    competitionId: uuid('competition_id')
+      .notNull()
+      .references(() => competitions.id, { onDelete: 'cascade' }),
+    fromVersion: integer('from_version').notNull(),
+    toVersion: integer('to_version').notNull(),
+    requestedBy: uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
+    reason: text('reason').notNull(),
+    affected: text('affected').notNull(),
+    status: text('status')
+      .$type<'pending' | 'approved' | 'rejected'>()
+      .notNull()
+      .default('pending'),
+    decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'restrict' }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionReason: text('decision_reason'),
+    notifiedAt: timestamp('notified_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('ck_rule_exception_versions', sql`${t.toVersion} = ${t.fromVersion} + 1`),
+    check('ck_rule_exception_status', sql`${t.status} IN ('pending', 'approved', 'rejected')`),
+    check(
+      'ck_rule_exception_decision',
+      sql`(${t.status} = 'pending') = (${t.decidedBy} IS NULL) AND (${t.status} = 'pending') = (${t.decisionReason} IS NULL)`,
+    ),
+    check(
+      'ck_rule_exception_decider',
+      sql`${t.decidedBy} IS NULL OR ${t.decidedBy} IS DISTINCT FROM ${t.requestedBy}`,
+    ),
+    uniqueIndex('uq_rule_exception_open')
+      .on(t.competitionId)
+      .where(sql`${t.status} = 'pending'`),
+  ],
+);
+
+/** Competition-scoped staff (plan §1.1, matrix §5). The organizer is implicit, never a row here. */
+export const competitionStaff = pgTable(
+  'competition_staff',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    competitionId: uuid('competition_id')
+      .notNull()
+      .references(() => competitions.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role').$type<'competition_moderator' | 'referee'>().notNull(),
+    canDecideDisputes: boolean('can_decide_disputes').notNull().default(false),
+    grantedBy: uuid('granted_by').references(() => users.id, { onDelete: 'set null' }),
+    grantedAt: timestamp('granted_at', { withTimezone: true }).notNull(),
+    grantReason: text('grant_reason').notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    revokedBy: uuid('revoked_by').references(() => users.id, { onDelete: 'set null' }),
+    revokeReason: text('revoke_reason'),
+  },
+  (t) => [
+    uniqueIndex('uq_competition_staff_active')
+      .on(t.competitionId, t.userId)
+      .where(sql`${t.revokedAt} IS NULL`),
+    check('ck_competition_staff_role', sql`${t.role} IN ('competition_moderator', 'referee')`),
+    check(
+      'ck_competition_staff_disputes',
+      sql`NOT ${t.canDecideDisputes} OR ${t.role} = 'referee'`,
+    ),
+    check(
+      'ck_competition_staff_revoke',
+      sql`(${t.revokedAt} IS NULL) = (${t.revokeReason} IS NULL)`,
+    ),
   ],
 );

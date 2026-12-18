@@ -28,6 +28,10 @@ export const Permission = {
   ORGANIZER_MANAGE: 'organizer.manage',
   /** Appoint and remove Official Organizers (O-115). Owner only. */
   ORGANIZER_OFFICIAL_APPOINT: 'organizer.official.appoint',
+  /** Act on any competition as its organizer would (matrix §5, Admin ✓). */
+  COMPETITION_MANAGE: 'competition.manage',
+  /** Approve the capacity of Official or larger events before publishing (§13.1). Owner only. */
+  COMPETITION_CAPACITY_REVIEW: 'competition.capacity.review',
 } as const;
 
 export type Permission = (typeof Permission)[keyof typeof Permission];
@@ -36,6 +40,7 @@ export type Permission = (typeof Permission)[keyof typeof Permission];
 export const OWNER_ONLY: readonly Permission[] = [
   Permission.ADMIN_ROLE_MANAGE,
   Permission.ORGANIZER_OFFICIAL_APPOINT,
+  Permission.COMPETITION_CAPACITY_REVIEW,
 ];
 
 /** Versioned with the code on purpose: permission changes go through review, not a UI. */

@@ -88,6 +88,22 @@ export const ErrorCode = {
   ORGANIZER_REAPPLY_WAIT: 'ORGANIZER_REAPPLY_WAIT',
   /** Not available until competitions exist on the platform (Phase 03). */
   NOT_AVAILABLE_YET: 'NOT_AVAILABLE_YET',
+  // Phase 03 — competitions
+  /** Only an active organizer of a suitable tier can do this (listed in `detail`). */
+  ORGANIZER_REQUIRED: 'ORGANIZER_REQUIRED',
+  /** The competition configuration is invalid or over the approved caps (issues in `errors`). */
+  COMPETITION_INVALID: 'COMPETITION_INVALID',
+  /** The competition is not in a state that allows this action. */
+  COMPETITION_STATE: 'COMPETITION_STATE',
+  /** The competition or its rules changed since you loaded them. Reload and try again. */
+  COMPETITION_STALE: 'COMPETITION_STALE',
+  COMPETITION_SLUG_TAKEN: 'COMPETITION_SLUG_TAKEN',
+  /** The owner must approve this competition's capacity before it can be published. */
+  CAPACITY_REVIEW_REQUIRED: 'CAPACITY_REVIEW_REQUIRED',
+  /** Critical rules are frozen; a change needs an approved rule exception. */
+  RULES_FROZEN: 'RULES_FROZEN',
+  /** The person cannot hold this competition role (conflict of interest or already staff). */
+  COMPETITION_STAFF_CONFLICT: 'COMPETITION_STAFF_CONFLICT',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

@@ -1,0 +1,248 @@
+import { z } from 'zod';
+import { contactUrlSchema } from './clans';
+import { OrganizerTier } from './organizers';
+import { reasonSchema } from './security';
+
+// ── Competitions (Phase 03, P03-02) ────────────────────────────────────────────
+
+/** Every status of the lifecycle (plan §2.1). P03-02 moves competitions only up to `published`. */
+export const COMPETITION_STATUSES = [
+  'draft',
+  'published',
+  'registration_open',
+  'registration_closed',
+  'entry_check_in',
+  'seeding',
+  'drawn',
+  'in_progress',
+  'completed',
+  'archived',
+  'paused',
+  'cancelled',
+] as const;
+export type CompetitionStatus = (typeof COMPETITION_STATUSES)[number];
+
+export const COMPETITION_ENTRY_TYPES = ['individual', 'clan'] as const;
+export type CompetitionEntryType = (typeof COMPETITION_ENTRY_TYPES)[number];
+export const COMPETITION_VISIBILITIES = ['public', 'unlisted'] as const;
+export const CAPACITY_REVIEW_STATES = ['not_needed', 'pending', 'approved'] as const;
+export type CapacityReviewState = (typeof CAPACITY_REVIEW_STATES)[number];
+export const COMPETITION_STAFF_ROLES = ['competition_moderator', 'referee'] as const;
+export type CompetitionStaffRole = (typeof COMPETITION_STAFF_ROLES)[number];
+
+/** The approved ranking order and sporting playoff procedure (O-16 and plan §6.2, §6.3). */
+export const RANKING_RULESET = 'o16-2026-12-18';
+
+const legs = z.union([z.literal(1), z.literal(2)]);
+const groupSource = z.strictObject({
+  group: z.number().int().min(1).max(26),
+  rank: z.number().int().min(1).max(8),
+});
+
+export const competitionFormatSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('single_elimination') }),
+  z.strictObject({ type: z.literal('round_robin'), legs }),
+  z.strictObject({
+    type: z.literal('groups_knockout'),
+    groupCount: z.number().int().min(2).max(26),
+    groupLegs: legs,
+    qualifiersPerGroup: z.number().int().min(1).max(7),
+    groupDraw: z.enum(['snake', 'pot_draw']),
+    /** An explicit, published seed order of qualifiers for the knockout (optional). */
+    crossoverSeedOrder: z.array(groupSource).max(208).optional(),
+  }),
+]);
+export type CompetitionFormat = z.infer<typeof competitionFormatSchema>;
+
+/**
+ * The rules document of one version. Every field except `description`, `prizeText` and
+ * `contactUrl` is critical (O-15, plan §1.3): frozen when registration opens, after which a change
+ * needs an approved rule exception.
+ */
+export const competitionRulesSchema = z.strictObject({
+  format: competitionFormatSchema,
+  /** Maximum confirmed entries; one clan uses one place. */
+  capacity: z.number().int().min(2).max(1024),
+  /** Individual games per clan encounter; 1 for individual competitions. */
+  gamesPerEncounter: z.number().int().min(1).max(9),
+  points: z
+    .strictObject({
+      win: z.number().int().min(1).max(10),
+      draw: z.number().int().min(0).max(10),
+      loss: z.number().int().min(0).max(10),
+    })
+    .refine((p) => p.win > p.draw && p.draw >= p.loss, 'needs win > draw ≥ loss')
+    .default({ win: 3, draw: 1, loss: 0 }),
+  seedingMethod: z.enum(['manual', 'random_draw']),
+  /** Clan competitions only. */
+  roster: z
+    .strictObject({
+      min: z.number().int().min(1).max(30),
+      max: z.number().int().min(1).max(30),
+      lock: z.enum(['registration_close', 'scheduled']),
+      /** Late additions allowed after the lock, each visible and audited (0 = none). */
+      lateAdditions: z.number().int().min(0).max(5),
+    })
+    .refine((r) => r.max >= r.min, 'max must be at least min')
+    .optional(),
+  deadlines: z.strictObject({
+    resultSubmissionHours: z.number().int().min(1).max(168),
+    noShowMinutes: z.number().int().min(5).max(120),
+    postponement: z.enum(['not_allowed', 'within_round_window']),
+  }),
+  evidencePolicy: z.enum(['screenshot', 'recording', 'screenshot_or_recording']),
+  // Non-critical: editable after the freeze with a new version and a changelog.
+  description: z.string().trim().max(4000).default(''),
+  prizeText: z.string().trim().max(1000).default(''),
+  contactUrl: contactUrlSchema.optional(),
+});
+export type CompetitionRulesInput = z.input<typeof competitionRulesSchema>;
+export type CompetitionRules = z.infer<typeof competitionRulesSchema> & {
+  ranking: typeof RANKING_RULESET;
+};
+
+/** Fields of the rules document that are not critical. */
+export const NON_CRITICAL_RULE_FIELDS = ['description', 'prizeText', 'contactUrl'] as const;
+
+export const competitionSlugSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])$/, 'slug_format');
+
+const isoInstant = z.iso.datetime({ offset: true });
+
+const validTimeZone = z
+  .string()
+  .trim()
+  .max(64)
+  .refine((tz) => {
+    try {
+      new Intl.DateTimeFormat('en-GB', { timeZone: tz });
+      return true;
+    } catch {
+      return false;
+    }
+  }, 'time_zone');
+
+export const createCompetitionSchema = z.strictObject({
+  name: z.string().trim().min(3).max(80),
+  slug: competitionSlugSchema,
+  entryType: z.enum(COMPETITION_ENTRY_TYPES),
+  visibility: z.enum(COMPETITION_VISIBILITIES),
+  isOfficial: z.boolean().default(false),
+  isRated: z.boolean().default(false),
+  requiresVerifiedGameId: z.boolean().default(false),
+  timezone: validTimeZone,
+  registrationOpensAt: isoInstant,
+  registrationClosesAt: isoInstant,
+  rosterLockAt: isoInstant.nullable().default(null),
+  rules: competitionRulesSchema,
+});
+export type CreateCompetitionInput = z.input<typeof createCompetitionSchema>;
+
+export const updateCompetitionSchema = z.strictObject({
+  /** The competition version the edit is based on (stale edits are refused). */
+  version: z.number().int().min(1),
+  name: z.string().trim().min(3).max(80).optional(),
+  visibility: z.enum(COMPETITION_VISIBILITIES).optional(),
+  timezone: validTimeZone.optional(),
+  registrationOpensAt: isoInstant.optional(),
+  registrationClosesAt: isoInstant.optional(),
+  rosterLockAt: isoInstant.nullable().optional(),
+});
+export type UpdateCompetitionInput = z.infer<typeof updateCompetitionSchema>;
+
+export const newRuleVersionSchema = z.strictObject({
+  /** The rule version the change is based on (stale edits are refused). */
+  baseVersionNo: z.number().int().min(1),
+  rules: competitionRulesSchema,
+  changelog: z.string().trim().min(3).max(500),
+});
+export type NewRuleVersionInput = z.input<typeof newRuleVersionSchema>;
+
+export const competitionTransitionSchema = z.strictObject({
+  version: z.number().int().min(1),
+});
+
+export const cancelCompetitionSchema = z.strictObject({
+  version: z.number().int().min(1),
+  reason: reasonSchema,
+});
+
+export const appointCompetitionStaffSchema = z.strictObject({
+  username: z.string().trim().min(3).max(20),
+  role: z.enum(COMPETITION_STAFF_ROLES),
+  canDecideDisputes: z.boolean().default(false),
+  reason: reasonSchema,
+});
+export type AppointCompetitionStaffInput = z.input<typeof appointCompetitionStaffSchema>;
+
+export const competitionReasonSchema = z.strictObject({ reason: reasonSchema });
+
+/** The owner approves the capacity of exactly the rule version they reviewed. */
+export const capacityApprovalSchema = z.strictObject({
+  ruleVersionNo: z.number().int().min(1),
+  reason: reasonSchema,
+});
+
+// ── responses ─────────────────────────────────────────────────────────────────
+
+export interface CompetitionSummary {
+  id: string;
+  slug: string;
+  name: string;
+  entryType: CompetitionEntryType;
+  visibility: (typeof COMPETITION_VISIBILITIES)[number];
+  status: CompetitionStatus;
+  isOfficial: boolean;
+  isRated: boolean;
+  requiresVerifiedGameId: boolean;
+  capacity: number;
+  confirmedCount: number;
+  timezone: string;
+  registrationOpensAt: string;
+  registrationClosesAt: string;
+  rosterLockAt: string | null;
+  organizer: { username: string; tier: OrganizerTier };
+  publishedAt: string | null;
+}
+
+export interface CompetitionResponse extends CompetitionSummary {
+  version: number;
+  rules: { versionNo: number; rules: CompetitionRules; createdAt: string };
+}
+
+export interface CompetitionStaffItem {
+  id: string;
+  username: string;
+  role: CompetitionStaffRole;
+  canDecideDisputes: boolean;
+  grantedAt: string;
+}
+
+export interface CompetitionScheduleProjection {
+  rounds: number;
+  fixtures: number;
+  games: number;
+  maxFixturesPerEntry: number;
+}
+
+/** What organizers, competition moderators and admins see. */
+export interface CompetitionManageResponse extends CompetitionResponse {
+  capacityReview: CapacityReviewState;
+  cancelReason: string | null;
+  projection: CompetitionScheduleProjection | null;
+  ruleHistory: {
+    versionNo: number;
+    changelog: string | null;
+    createdAt: string;
+    critical: boolean;
+  }[];
+  staff: CompetitionStaffItem[];
+  canManage: boolean;
+}
+
+export interface CompetitionListResponse {
+  items: CompetitionSummary[];
+}

@@ -38,7 +38,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
-      - run: pnpm --filter @efp/contracts build
+      - run: pnpm --filter @efp/contracts --filter @efp/competition-engine build
       - run: pnpm typecheck
 
       - name: Unit and integration tests (real Postgres + Redis)
@@ -92,7 +92,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: cp apps/api/.env.example apps/api/.env
-      - run: pnpm --filter @efp/contracts build
+      - run: pnpm --filter @efp/contracts --filter @efp/competition-engine build
       - name: Migrate the compose database (README step)
         run: pnpm --filter @efp/api db:migrate:dev
       - run: pnpm --filter @efp/api build
