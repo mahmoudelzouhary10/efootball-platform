@@ -13,6 +13,7 @@ import {
   stages,
   users,
 } from '../src/db/schema';
+import { RoleService } from '../src/modules/access/role.service';
 import { planDraw } from '../src/modules/competitions/draw-builder';
 import {
   Actor,
@@ -23,6 +24,7 @@ import {
   nextTotp,
   player,
   verifiedUser,
+  staff as platformStaff,
 } from './fixtures';
 import { createHarness, Harness } from './harness';
 
@@ -621,4 +623,176 @@ describe('clan draws', () => {
   });
 });
 
-void and;
+describe('PR #12 corrections', () => {
+  async function openOnly(
+    org: MfaActor,
+    rules: Record<string, unknown>,
+    over: Record<string, unknown> = {},
+  ) {
+    const now = h.clock.now().getTime();
+    const created = await post(org, '/competitions', {
+      name: 'Draw Cup',
+      slug: SLUG,
+      entryType: 'individual',
+      visibility: 'public',
+      timezone: 'Africa/Cairo',
+      registrationOpensAt: new Date(now + DAY).toISOString(),
+      registrationClosesAt: new Date(now + 5 * DAY).toISOString(),
+      rules: baseRules(rules),
+      ...over,
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const pub = await post(org, `/competitions/${SLUG}/publish`, { version: 1 });
+    h.clock.advance(DAY);
+    await post(org, `/competitions/${SLUG}/open-registration`, { version: pub.body.version });
+  }
+  const register = async (u: string) => {
+    const r = await post(await person(u), `/competitions/${SLUG}/entries`);
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    return r.body.id as string;
+  };
+
+  it('a published format the confirmed entries cannot fill is refused before anything is written', async () => {
+    const org = await organizer();
+    const groups = {
+      format: {
+        type: 'groups_knockout',
+        groupCount: 2,
+        groupLegs: 1,
+        qualifiersPerGroup: 3,
+        groupDraw: 'snake',
+      },
+      capacity: 8,
+    };
+    await seedingCompetition(org, 5, groups);
+    await publishSeeds(org);
+    const res = await runDraw(org);
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe('DRAW_NOT_READY');
+    expect(res.body.errors.format[0]).toMatch(
+      /^5 confirmed entries cannot fill the published format: every group needs more than 3 entries/,
+    );
+    expect(await h.db.select().from(stages)).toHaveLength(0);
+    expect(await h.db.select().from(draws)).toHaveLength(0);
+    expect(await h.db.select().from(fixtures)).toHaveLength(0);
+    // The published rules are unchanged.
+    const view = (await get(`/competitions/${SLUG}/manage`, org)).body;
+    expect(JSON.stringify(view)).toContain('"qualifiersPerGroup":3');
+  });
+
+  it('without check-in: seeding waits for pending registrations, then the draw runs', async () => {
+    const org = await organizer();
+    await openOnly(org, { registration: { approval: 'manual', waitingList: true } });
+    const a = await register('pend_a');
+    const b = await register('pend_b');
+    const c = await register('pend_c');
+    expect((await post(org, `/competitions/${SLUG}/entries/${a}/approve`)).status).toBe(200);
+    expect((await post(org, `/competitions/${SLUG}/entries/${b}/approve`)).status).toBe(200);
+    h.clock.advance(4 * DAY);
+    await post(org, `/competitions/${SLUG}/close-registration`, { version: await version(org) });
+    const blocked = await post(org, `/competitions/${SLUG}/start-seeding`, {
+      version: await version(org),
+    });
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.errors.entries).toEqual([c]);
+    // Still decidable after the close.
+    expect(
+      (await post(org, `/competitions/${SLUG}/entries/${c}/reject`, { reason: REASON })).status,
+    ).toBe(200);
+    const s = await post(org, `/competitions/${SLUG}/start-seeding`, {
+      version: await version(org),
+    });
+    expect(s.status, JSON.stringify(s.body)).toBe(200);
+    await publishSeeds(org);
+    expect((await runDraw(org)).status).toBe(200);
+  });
+
+  it('with check-in: the close waits for pending registrations, then the draw runs', async () => {
+    const org = await organizer();
+    const now = h.clock.now().getTime();
+    await openOnly(
+      org,
+      { registration: { approval: 'manual', waitingList: true }, entryCheckIn: true },
+      {
+        entryCheckInOpensAt: new Date(now + 6 * DAY).toISOString(),
+        entryCheckInClosesAt: new Date(now + 7 * DAY).toISOString(),
+      },
+    );
+    const a = await register('ci_a');
+    const b = await register('ci_b');
+    const c = await register('ci_c');
+    await post(org, `/competitions/${SLUG}/entries/${a}/approve`);
+    await post(org, `/competitions/${SLUG}/entries/${b}/approve`);
+    h.clock.advance(4 * DAY);
+    await post(org, `/competitions/${SLUG}/close-registration`, { version: await version(org) });
+    h.clock.advance(DAY);
+    expect(
+      (await post(org, `/competitions/${SLUG}/check-in/open`, { version: await version(org) }))
+        .status,
+    ).toBe(200);
+    for (const u of ['ci_a', 'ci_b']) {
+      expect((await post(actors.get(u)!, `/competitions/${SLUG}/entries/me/check-in`)).status).toBe(
+        200,
+      );
+    }
+    h.clock.advance(DAY);
+    const blocked = await post(org, `/competitions/${SLUG}/check-in/close`, {
+      version: await version(org),
+    });
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.errors.entries).toEqual([c]);
+    // Approved after the window: it never had a check-in opportunity, so it is kept, and staff
+    // record its attendance before the draw.
+    expect((await post(org, `/competitions/${SLUG}/entries/${c}/approve`)).body.status).toBe(
+      'confirmed',
+    );
+    const closed = await post(org, `/competitions/${SLUG}/check-in/close`, {
+      version: await version(org),
+    });
+    expect(closed.status, JSON.stringify(closed.body)).toBe(200);
+    expect(closed.body.status).toBe('seeding');
+    await publishSeeds(org);
+    const early = await runDraw(org);
+    expect(early.body.errors[`entries.${c}`]).toEqual(['has not checked in']);
+    expect(
+      (await post(org, `/competitions/${SLUG}/entries/${c}/confirm-attendance`, { reason: REASON }))
+        .status,
+    ).toBe(200);
+    const drawn = await runDraw(org);
+    expect(drawn.status, JSON.stringify(drawn.body)).toBe(200);
+  });
+
+  it('a redraw is decided by nobody connected to the competition, even with reviewer permissions', async () => {
+    const org = await organizer();
+    await seedingCompetition(org, 4);
+    const ref = await moderator(h, 'mod_referee');
+    const appointed = await post(org, `/competitions/${SLUG}/staff`, {
+      username: 'mod_referee',
+      role: 'referee',
+      reason: REASON,
+    });
+    expect(appointed.status, JSON.stringify(appointed.body)).toBe(201);
+    await publishSeeds(org);
+    await runDraw(org);
+    await h.app.get(RoleService).grant('org_main', 'moderator', null);
+    const req = await post(org, `/competitions/${SLUG}/redraw-requests`, {
+      reason: 'The schedule announced was wrong',
+    });
+    expect(req.status).toBe(201);
+    for (const who of [org, ref]) {
+      await stepUp(who);
+      const res = await post(who, `/admin/redraw-requests/${req.body.id}/approve`, {
+        reason: REASON,
+      });
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('REVIEWER_CONFLICT');
+    }
+    const outside = await platformStaff(h, 'mod_outside', 'moderator');
+    await stepUp(outside);
+    const ok = await post(outside, `/admin/redraw-requests/${req.body.id}/approve`, {
+      reason: REASON,
+    });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body.status).toBe('approved');
+  });
+});

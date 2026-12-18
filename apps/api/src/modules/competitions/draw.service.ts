@@ -9,7 +9,7 @@ import {
   RunDrawInput,
   SetSeedsInput,
 } from '@efp/contracts';
-import { EngineError } from '@efp/competition-engine';
+import { EngineError, validateCompetitionPlan } from '@efp/competition-engine';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { Clock } from '../../common/clock';
 import { AppError } from '../../common/errors/app-error';
@@ -88,6 +88,7 @@ export class DrawService {
       if (rules.entryCheckIn) {
         throw new AppError(409, ErrorCode.COMPETITION_STATE, 'Seeding starts when check-in closes');
       }
+      await this.entriesSvc.expectNoPending(tx, c.id);
       const now = this.clock.now();
       await tx
         .update(competitions)
@@ -322,8 +323,19 @@ export class DrawService {
       if (req!.status !== 'pending') {
         throw new AppError(409, ErrorCode.COMPETITION_STATE, `This request is ${req!.status}`);
       }
-      if (req!.requestedBy === auth.userId) {
-        throw AppError.forbidden('Another person must decide your own redraw request');
+      // The same independence as rule exceptions: not the requester, the organizer or its staff,
+      // whatever platform permissions they also hold.
+      const staff = await this.competitionsSvc.activeStaff(c.id, tx);
+      if (
+        req!.requestedBy === auth.userId ||
+        c.organizerUserId === auth.userId ||
+        staff.some((st) => st.userId === auth.userId)
+      ) {
+        throw new AppError(
+          409,
+          ErrorCode.REVIEWER_CONFLICT,
+          'You cannot decide a redraw for a competition you organize, staff or asked for',
+        );
       }
       const now = this.clock.now();
       await tx
@@ -573,6 +585,36 @@ export class DrawService {
       .where(and(eq(entries.competitionId, c.id), eq(entries.status, 'confirmed')))
       .for('update');
     if (confirmed.length < 2) add('entries', 'at least two confirmed entries are needed');
+    else {
+      // The published format must work for the entries actually confirmed (the same engine checks
+      // as at publication, without the tier caps already checked then). Nothing is adapted.
+      try {
+        const f = rules.format;
+        validateCompetitionPlan({
+          tier: 'official',
+          entryType: c.entryType,
+          capacity: confirmed.length,
+          gamesPerEncounter: rules.gamesPerEncounter,
+          format:
+            f.type === 'groups_knockout'
+              ? {
+                  type: f.type,
+                  groupCount: f.groupCount,
+                  groupLegs: f.groupLegs,
+                  qualifiersPerGroup: f.qualifiersPerGroup,
+                }
+              : f,
+        });
+      } catch (err) {
+        if (!(err instanceof EngineError)) throw err;
+        for (const i of err.issues) {
+          add(
+            'format',
+            `${confirmed.length} confirmed entries cannot fill the published format: ${i.message}. Admit more entries or change the format through a rule exception.`,
+          );
+        }
+      }
+    }
     const unresolved = await tx
       .select({ id: entries.id })
       .from(entries)
