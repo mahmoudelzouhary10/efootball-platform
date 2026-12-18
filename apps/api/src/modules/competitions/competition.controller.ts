@@ -3,6 +3,7 @@ import {
   AppointCompetitionStaffInput,
   appointCompetitionStaffSchema,
   cancelCompetitionSchema,
+  capacityApprovalSchema,
   CompetitionListResponse,
   CompetitionManageResponse,
   competitionReasonSchema,
@@ -134,8 +135,8 @@ export class CompetitionController {
   approveCapacity(
     @CurrentAuth() auth: AuthContext,
     @Param('slug') slug: string,
-    @Body(new ZodPipe(competitionReasonSchema)) body: { reason: string },
+    @Body(new ZodPipe(capacityApprovalSchema)) body: { ruleVersionNo: number; reason: string },
   ): Promise<CompetitionManageResponse> {
-    return this.competitions.approveCapacity(auth, slug, body.reason);
+    return this.competitions.approveCapacity(auth, slug, body.ruleVersionNo, body.reason);
   }
 }

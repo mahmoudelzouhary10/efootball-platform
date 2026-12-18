@@ -23,7 +23,7 @@
 
 ## 2. Verified results
 
-**P03-02, 18 Dec 2026, on `feat/p03-02-competitions-foundation` (local, real Postgres 16 + Redis):** format, typecheck, drizzle check pass; API 334 / 334 (29 files; 18 new in `competitions.int`), contracts 25 / 25, engine 98 / 98, web unit 15 / 15. GitHub CI on the PR head runs e2e.
+**P03-02, 18 Dec 2026, on `feat/p03-02-competitions-foundation` (local, real Postgres 16 + Redis):** format, typecheck, drizzle check pass; API 336 / 336 (29 files; 20 in `competitions.int`, including the capacity-approval regressions), contracts 25 / 25, engine 98 / 98, web unit 15 / 15. GitHub CI on the PR head runs e2e.
 
 - **Built:** migration `0012_competitions` (competitions, insert-only rule versions with a gap-free sequence and the frozen-critical-change trigger, rule exceptions, competition staff with the organizer-is-never-staff trigger, immutable identity columns, O-122 and lifecycle CHECKs); `competitions` module (create, update, new rule version, publish, cancel, staff appoint/revoke, owner capacity review); caps and the projected schedule through `@efp/competition-engine`; audit rows in the same transaction; permissions `competition.manage` (admin) and `competition.capacity.review` (owner only).
 - **Follow-ups inside the plan (not blockers):** the entrant ↔ staff conflict check lands with entries (P03-04/05); the exception approval flow is P03-03 (the table and the database rule exist).

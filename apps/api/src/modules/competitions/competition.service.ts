@@ -36,6 +36,7 @@ import {
   validateRules,
   validateSchedule,
   withRanking,
+  workloadKey,
 } from './competition-rules';
 
 type Competition = typeof competitions.$inferSelect;
@@ -299,16 +300,16 @@ export class CompetitionService {
           'Critical rules are frozen; a change needs an approved rule exception',
         );
       }
-      const sizeChanged =
-        rules.capacity !== previous.capacity ||
-        JSON.stringify(rules.format) !== JSON.stringify(previous.format);
+      // Any change to the workload (capacity, format, games per encounter) voids an earlier
+      // capacity approval: the owner approved a specific workload, not a competition.
+      const workloadChanged = workloadKey(rules) !== workloadKey(previous);
       let capacityReview = c.capacityReview;
-      if (check.capacityReview === 'required' && sizeChanged) {
+      if (check.capacityReview === 'required' && workloadChanged) {
         if (c.status !== 'draft') {
           throw new AppError(
             409,
             ErrorCode.CAPACITY_REVIEW_REQUIRED,
-            'Changing the size of a published Official event needs a new capacity review',
+            'Changing the workload of a published Official event needs a new capacity review',
           );
         }
         capacityReview = 'pending';
@@ -322,7 +323,13 @@ export class CompetitionService {
           currentRuleVersionNo: versionNo,
           capacity: rules.capacity,
           capacityReview,
-          ...(capacityReview === 'pending' ? { capacityReviewedBy: null } : {}),
+          ...(capacityReview === 'pending'
+            ? {
+                capacityReviewedBy: null,
+                capacityReviewedVersionNo: null,
+                capacityReviewedWorkload: null,
+              }
+            : {}),
           version: c.version + 1,
           updatedAt: now,
         })
@@ -375,6 +382,14 @@ export class CompetitionService {
           409,
           ErrorCode.CAPACITY_REVIEW_REQUIRED,
           'The owner must approve this event’s capacity first',
+        );
+      }
+      if (c.capacityReview === 'approved' && c.capacityReviewedWorkload !== workloadKey(rules)) {
+        // Defence in depth: an approval only covers the workload that was reviewed.
+        throw new AppError(
+          409,
+          ErrorCode.CAPACITY_REVIEW_REQUIRED,
+          'The approved capacity no longer matches the rules; a new review is needed',
         );
       }
       const now = this.clock.now();
@@ -433,10 +448,15 @@ export class CompetitionService {
     return this.manageViewById(auth, id);
   }
 
-  /** Owner only (route permission + step-up): approves an Official or larger event's capacity. */
+  /**
+   * Owner only (route permission + step-up): approves the capacity of exactly the rule version the
+   * owner reviewed. A stale version is refused, and the approval is bound to that version's
+   * workload, so a later change to capacity, format or games per encounter voids it.
+   */
   async approveCapacity(
     auth: AuthContext,
     slug: string,
+    ruleVersionNo: number,
     reason: string,
   ): Promise<CompetitionManageResponse> {
     const id = await this.db.transaction(async (tx) => {
@@ -444,11 +464,22 @@ export class CompetitionService {
       if (c.capacityReview !== 'pending') {
         throw new AppError(409, ErrorCode.COMPETITION_STATE, 'No capacity review is pending');
       }
+      if (c.currentRuleVersionNo !== ruleVersionNo) {
+        throw new AppError(
+          409,
+          ErrorCode.COMPETITION_STALE,
+          'The rules changed since you reviewed them',
+        );
+      }
+      const rules = await this.currentRules(c, tx);
+      const workload = workloadKey(rules);
       await tx
         .update(competitions)
         .set({
           capacityReview: 'approved',
           capacityReviewedBy: auth.userId,
+          capacityReviewedVersionNo: ruleVersionNo,
+          capacityReviewedWorkload: workload,
           version: c.version + 1,
           updatedAt: this.clock.now(),
         })
@@ -459,7 +490,13 @@ export class CompetitionService {
           action: 'competition.capacity_approved',
           targetType: 'competition',
           targetId: c.id,
-          metadata: { capacity: c.capacity, ruleVersion: c.currentRuleVersionNo, reason },
+          metadata: {
+            capacity: rules.capacity,
+            gamesPerEncounter: rules.gamesPerEncounter,
+            format: rules.format.type,
+            ruleVersion: ruleVersionNo,
+            reason,
+          },
         },
         tx,
       );

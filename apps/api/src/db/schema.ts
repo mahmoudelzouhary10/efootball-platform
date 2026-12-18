@@ -1090,6 +1090,9 @@ export const competitions = pgTable(
     capacityReviewedBy: uuid('capacity_reviewed_by').references(() => users.id, {
       onDelete: 'set null',
     }),
+    /** The rule version the owner reviewed, and the workload it implied (capacity, format, games). */
+    capacityReviewedVersionNo: integer('capacity_reviewed_version_no'),
+    capacityReviewedWorkload: text('capacity_reviewed_workload'),
     timezone: text('timezone').notNull(),
     registrationOpensAt: timestamp('registration_opens_at', { withTimezone: true }).notNull(),
     registrationClosesAt: timestamp('registration_closes_at', { withTimezone: true }).notNull(),
@@ -1169,6 +1172,10 @@ export const competitions = pgTable(
       sql`${t.status} IN ('draft', 'cancelled') OR ${t.capacityReview} <> 'pending'`,
     ),
     check('ck_competition_version', sql`${t.version} >= 1`),
+    check(
+      'ck_competition_capacity_approval',
+      sql`${t.capacityReview} <> 'approved' OR (${t.capacityReviewedVersionNo} IS NOT NULL AND ${t.capacityReviewedWorkload} IS NOT NULL)`,
+    ),
   ],
 );
 

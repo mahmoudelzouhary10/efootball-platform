@@ -297,6 +297,7 @@ describe('tiers, caps and O-122', () => {
     expect(
       (
         await post(adm, '/admin/competitions/nile-winter-cup/capacity-review/approve', {
+          ruleVersionNo: 1,
           reason: REASON,
         })
       ).status,
@@ -306,12 +307,14 @@ describe('tiers, caps and O-122', () => {
     expect(
       (
         await post(own, '/admin/competitions/nile-winter-cup/capacity-review/approve', {
+          ruleVersionNo: 1,
           reason: REASON,
         })
       ).body.code,
     ).toBe('STEP_UP_REQUIRED');
     await stepUp(own);
     const ok = await post(own, '/admin/competitions/nile-winter-cup/capacity-review/approve', {
+      ruleVersionNo: 1,
       reason: REASON,
     });
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
@@ -330,6 +333,7 @@ describe('tiers, caps and O-122', () => {
     ).toBe('CAPACITY_REVIEW_REQUIRED');
     await stepUp(own);
     await post(own, '/admin/competitions/nile-winter-cup/capacity-review/approve', {
+      ruleVersionNo: 2,
       reason: REASON,
     });
     const v = (await get('/competitions/nile-winter-cup/manage', off)).body.version;
@@ -337,6 +341,94 @@ describe('tiers, caps and O-122', () => {
       200,
     );
     expect(await actions(c.id)).toContain('competition.capacity_approved');
+  });
+
+  it('regression: a change of games per encounter voids an Official capacity approval (75 → 135 games)', async () => {
+    const off = await organizer('org_w', 'official');
+    const clans = (games: number, over: Record<string, unknown> = {}) =>
+      clanRules({
+        gamesPerEncounter: games,
+        roster: { min: 9, max: 12, lock: 'registration_close', lateAdditions: 0 },
+        ...over,
+      });
+    const c = await create(off, { isOfficial: true, entryType: 'clan', rules: clans(5) });
+    expect(c.projection.games).toBe(75);
+    const own = await owner(h);
+    await stepUp(own);
+    const approved = await post(
+      own,
+      '/admin/competitions/nile-winter-cup/capacity-review/approve',
+      { ruleVersionNo: 1, reason: REASON },
+    );
+    expect(approved.body.capacityReview).toBe('approved');
+
+    // A text-only change keeps the approval.
+    const text = await post(off, '/competitions/nile-winter-cup/rules', {
+      baseVersionNo: 1,
+      rules: clans(5, { description: 'Now with a trophy' }),
+      changelog: 'Description',
+    });
+    expect(text.body.capacityReview).toBe('approved');
+
+    // Nine games per encounter: same 16 clans, 135 games. The approval no longer holds.
+    const heavier = await post(off, '/competitions/nile-winter-cup/rules', {
+      baseVersionNo: 2,
+      rules: clans(9),
+      changelog: 'Best of nine',
+    });
+    expect(heavier.status, JSON.stringify(heavier.body)).toBe(201);
+    expect(heavier.body.projection.games).toBe(135);
+    expect(heavier.body.capacityReview).toBe('pending');
+    expect(
+      (await post(off, '/competitions/nile-winter-cup/publish', { version: heavier.body.version }))
+        .body.code,
+    ).toBe('CAPACITY_REVIEW_REQUIRED');
+
+    // Legs and format changes count too.
+    const league = await post(off, '/competitions/nile-winter-cup/rules', {
+      baseVersionNo: 3,
+      rules: clans(9, { format: { type: 'round_robin', legs: 1 } }),
+      changelog: 'League',
+    });
+    expect(league.body.capacityReview).toBe('pending');
+    expect(await actions(c.id)).toEqual(expect.arrayContaining(['competition.capacity_approved']));
+  });
+
+  it('regression: an approval must name the reviewed rule version; a stale or tampered approval is refused', async () => {
+    const off = await organizer('org_st2', 'official');
+    await create(off, { isOfficial: true, rules: rules({ capacity: 300 }) });
+    await post(off, '/competitions/nile-winter-cup/rules', {
+      baseVersionNo: 1,
+      rules: rules({ capacity: 400 }),
+      changelog: 'Bigger field',
+    });
+    const own = await owner(h);
+    await stepUp(own);
+    const stale = await post(own, '/admin/competitions/nile-winter-cup/capacity-review/approve', {
+      ruleVersionNo: 1,
+      reason: REASON,
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.body.code).toBe('COMPETITION_STALE');
+    const ok = await post(own, '/admin/competitions/nile-winter-cup/capacity-review/approve', {
+      ruleVersionNo: 2,
+      reason: REASON,
+    });
+    expect(ok.body.capacityReview).toBe('approved');
+
+    // Even if the stored approval were tampered with, publishing checks the approved workload.
+    await h.db.execute(sql`UPDATE competitions SET capacity_reviewed_workload = ${'0'.repeat(64)}`);
+    const res = await post(off, '/competitions/nile-winter-cup/publish', {
+      version: ok.body.version,
+    });
+    expect(res.body.code, `${res.status} ${JSON.stringify(res.body).slice(0, 300)}`).toBe(
+      'CAPACITY_REVIEW_REQUIRED',
+    );
+    // An approval without its binding cannot be stored at all.
+    await rejectsWith(
+      h.db.execute(sql`UPDATE competitions SET capacity_reviewed_version_no = NULL`),
+      /ck_competition_capacity_approval/,
+    );
   });
 
   it('publishing re-checks the organizer’s current tier', async () => {

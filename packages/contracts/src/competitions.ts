@@ -180,6 +180,12 @@ export type AppointCompetitionStaffInput = z.input<typeof appointCompetitionStaf
 
 export const competitionReasonSchema = z.strictObject({ reason: reasonSchema });
 
+/** The owner approves the capacity of exactly the rule version they reviewed. */
+export const capacityApprovalSchema = z.strictObject({
+  ruleVersionNo: z.number().int().min(1),
+  reason: reasonSchema,
+});
+
 // ── responses ─────────────────────────────────────────────────────────────────
 
 export interface CompetitionSummary {

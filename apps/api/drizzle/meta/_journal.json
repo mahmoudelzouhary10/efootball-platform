@@ -92,6 +92,13 @@
       "when": 1797556543523,
       "tag": "0012_competitions",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797558953425,
+      "tag": "0013_capacity_review_binding",
+      "breakpoints": true
     }
   ]
 }

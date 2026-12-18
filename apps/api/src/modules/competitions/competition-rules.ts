@@ -41,6 +41,23 @@ export function criticalHash(rules: CompetitionRules): string {
   return createHash('sha256').update(canonical(critical)).digest('hex');
 }
 
+/**
+ * Fingerprint of the workload a rules document implies: capacity, format (legs, groups,
+ * qualifiers) and games per clan encounter. A capacity approval is valid only for this exact
+ * workload; any change to it needs a new review.
+ */
+export function workloadKey(rules: CompetitionRules): string {
+  return createHash('sha256')
+    .update(
+      canonical({
+        capacity: rules.capacity,
+        format: rules.format,
+        gamesPerEncounter: rules.gamesPerEncounter,
+      }),
+    )
+    .digest('hex');
+}
+
 /** Which caps apply: Official events, otherwise the organizer's tier (Official organizers → Verified). */
 export function engineTier(isOfficial: boolean, organizerTier: OrganizerTier): OrganizerTier {
   if (isOfficial) return 'official';

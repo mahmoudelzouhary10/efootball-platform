@@ -1,0 +1,3 @@
+ALTER TABLE "competitions" ADD COLUMN "capacity_reviewed_version_no" integer;--> statement-breakpoint
+ALTER TABLE "competitions" ADD COLUMN "capacity_reviewed_workload" text;--> statement-breakpoint
+ALTER TABLE "competitions" ADD CONSTRAINT "ck_competition_capacity_approval" CHECK ("competitions"."capacity_review" <> 'approved' OR ("competitions"."capacity_reviewed_version_no" IS NOT NULL AND "competitions"."capacity_reviewed_workload" IS NOT NULL));
