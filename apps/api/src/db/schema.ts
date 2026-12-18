@@ -1262,6 +1262,49 @@ export const ruleExceptions = pgTable(
   ],
 );
 
+/**
+ * One rule-change notice per recipient (P03-03). A rule change takes effect only once every
+ * notice is accepted by the mail provider, or waived by a decider with a reason (for example a
+ * disabled account). Opening or reading the email is never required.
+ */
+export const ruleExceptionNotices = pgTable(
+  'rule_exception_notices',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    exceptionId: uuid('exception_id')
+      .notNull()
+      .references(() => ruleExceptions.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: text('status')
+      .$type<'queued' | 'accepted' | 'failed' | 'waived'>()
+      .notNull()
+      .default('queued'),
+    attempts: integer('attempts').notNull().default(0),
+    lastError: text('last_error'),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+    failedAt: timestamp('failed_at', { withTimezone: true }),
+    waivedBy: uuid('waived_by').references(() => users.id, { onDelete: 'set null' }),
+    waivedAt: timestamp('waived_at', { withTimezone: true }),
+    waiveReason: text('waive_reason'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('uq_rule_exception_notice').on(t.exceptionId, t.userId),
+    check('ck_rule_notice_status', sql`${t.status} IN ('queued', 'accepted', 'failed', 'waived')`),
+    check(
+      'ck_rule_notice_accepted',
+      sql`(${t.status} = 'accepted') = (${t.acceptedAt} IS NOT NULL)`,
+    ),
+    check('ck_rule_notice_failed', sql`${t.status} <> 'failed' OR ${t.failedAt} IS NOT NULL`),
+    check(
+      'ck_rule_notice_waived',
+      sql`(${t.status} = 'waived') = (${t.waivedAt} IS NOT NULL AND ${t.waiveReason} IS NOT NULL)`,
+    ),
+  ],
+);
+
 /** Competition-scoped staff (plan §1.1, matrix §5). The organizer is implicit, never a row here. */
 export const competitionStaff = pgTable(
   'competition_staff',

@@ -54,6 +54,17 @@ type Actor = 'organizer' | 'competition_moderator' | 'referee' | 'admin';
 /** States in which nothing about the competition may change any more. */
 const ENDED: CompetitionStatusValue[] = ['completed', 'archived', 'cancelled'];
 
+/** Registration has opened and the competition has not ended (plan §2.1). */
+const ACTIVE: CompetitionStatusValue[] = [
+  'registration_open',
+  'registration_closed',
+  'entry_check_in',
+  'seeding',
+  'drawn',
+  'in_progress',
+  'paused',
+];
+
 /**
  * Competitions (Phase 03, P03-02; plan §1–§3 and §13.1).
  *
@@ -704,6 +715,19 @@ export class CompetitionService {
         throw AppError.forbidden(
           'A competition moderator cannot remove another competition moderator',
         );
+      }
+      if (row.role === 'referee' && c.isOfficial && ACTIVE.includes(c.status)) {
+        // O-115: an active Official competition keeps at least one independent referee.
+        const others = (await this.activeStaff(c.id, tx)).filter(
+          (s) => s.role === 'referee' && s.id !== row.id,
+        );
+        if (others.length === 0) {
+          throw new AppError(
+            409,
+            ErrorCode.COMPETITION_STAFF_CONFLICT,
+            'An active Official competition needs an independent referee; assign a replacement first',
+          );
+        }
       }
       await tx
         .update(competitionStaff)

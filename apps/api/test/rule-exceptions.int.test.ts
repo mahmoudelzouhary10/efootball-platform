@@ -2,11 +2,13 @@ import { ORGANIZER_POLICY_VERSION } from '@efp/contracts';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { RuleExceptionService } from '../src/modules/competitions/rule-exception.service';
+import { Jobs } from '../src/modules/jobs/job-definitions';
 import {
   auditLogs,
   competitionRuleVersions,
   competitions,
   organizerProfiles,
+  ruleExceptionNotices,
   ruleExceptions,
   users,
 } from '../src/db/schema';
@@ -119,6 +121,15 @@ const exceptionRequest = (over: Record<string, unknown> = {}) => ({
   affectedParticipants: 'Every registered player; places 17 to 32 move to the waiting list',
   ...over,
 });
+
+async function rejectsWith(p: Promise<unknown>, re: RegExp): Promise<void> {
+  const err = await p.then(
+    () => null,
+    (e: unknown) => e as { message: string; cause?: { message: string } },
+  );
+  expect(err, 'expected the statement to fail').not.toBeNull();
+  expect(`${err!.message} ${err!.cause?.message ?? ''}`).toMatch(re);
+}
 
 const audit = async (competitionId: string) =>
   (
@@ -264,9 +275,10 @@ describe('the exception workflow', () => {
     });
     expect(approved.status, JSON.stringify(approved.body)).toBe(200);
     expect(approved.body.status).toBe('approved');
-    expect(approved.body.notifiedAt).not.toBeNull();
-    // Not in force yet: notices first, then the job applies the version.
+    // Not in force yet: one tracked notice per person, queued; nobody is notified yet.
+    expect(approved.body.notifiedAt).toBeNull();
     expect(approved.body.appliedAt).toBeNull();
+    expect(approved.body.notices).toMatchObject({ queued: 2, accepted: 0, failed: 0, waived: 0 });
     const before = (await get(`/competitions/${SLUG}/manage`, org)).body;
     expect(before.rules.versionNo).toBe(1);
     expect(before.capacity).toBe(32);
@@ -490,6 +502,14 @@ describe('who decides, and only once', () => {
       reason: 'Checked the venue',
     });
     expect(byAdmin.body.code).toBe('CAPACITY_REVIEW_REQUIRED');
+    // Like the capacity approval itself: a fresh code is required.
+    h.clock.advance(6 * 60_000);
+    const stale = await post(own, `/admin/rule-exceptions/${id}/approve`, {
+      reason: 'Checked the venue',
+    });
+    expect(stale.status).toBe(403);
+    expect(stale.body.code).toBe('STEP_UP_REQUIRED');
+    await stepUp(own);
     const byOwner = await post(own, `/admin/rule-exceptions/${id}/approve`, {
       reason: 'Checked the venue',
     });
@@ -502,5 +522,164 @@ describe('who decides, and only once', () => {
       capacityReview: 'approved',
       capacityReviewedVersionNo: 2,
     });
+  });
+});
+
+describe('rule-change notices gate the change (regressions)', () => {
+  async function approvedChange(withStaff = true) {
+    const org = await organizer('org_note');
+    const c = await openCompetition(org);
+    await publishAndOpen(org);
+    if (withStaff) {
+      await verifiedUser(h, 'note_ref');
+      await post(org, `/competitions/${SLUG}/staff`, {
+        username: 'note_ref',
+        role: 'referee',
+        reason: REASON,
+      });
+    }
+    const id = (await post(org, `/competitions/${SLUG}/rule-exceptions`, exceptionRequest())).body
+      .ruleExceptions[0].id;
+    const reviewer = await moderator(h);
+    const ok = await post(reviewer, `/admin/rule-exceptions/${id}/approve`, {
+      reason: 'Venue letter checked',
+    });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    return { org, c, id, reviewer };
+  }
+  const current = async (id: string) =>
+    (await h.db.select().from(competitions).where(eq(competitions.id, id)))[0]!
+      .currentRuleVersionNo;
+
+  it('a provider failure keeps the old rules; after the last retry the notice fails; a resend recovers', async () => {
+    const { c, id, reviewer } = await approvedChange();
+    h.mailer.failNext(1000);
+    await h.drainJobs();
+    expect(await current(c.id)).toBe(1);
+    const svc = h.app.get(RuleExceptionService);
+    // The queue retries with back-off; simulate the final attempt of each notice.
+    const notices = await h.db
+      .select()
+      .from(ruleExceptionNotices)
+      .where(eq(ruleExceptionNotices.exceptionId, id));
+    for (const n of notices)
+      await svc.sendNotice(n.id, { id: 'final', retryCount: Jobs.ruleNoticeSend.retryLimit });
+    expect(await svc.apply(id)).toBe('waiting_for_notices');
+    const failedView = (await get('/admin/rule-exceptions', reviewer)).body.items[0];
+    expect(failedView.notices).toMatchObject({ failed: 2, accepted: 0 });
+    expect(failedView.notices.failures[0].lastError).toMatch(/SMTP unavailable/);
+    expect(await current(c.id)).toBe(1);
+    // The hourly sweep does not force it either.
+    expect(await svc.sweep()).toBe(0);
+
+    h.mailer.failNext(0);
+    const resent = await post(reviewer, `/admin/rule-exceptions/${id}/notices/resend`, {
+      reason: 'Mail provider is back',
+    });
+    expect(resent.body.notices).toMatchObject({ queued: 2, failed: 0 });
+    await h.drainJobs();
+    expect(await current(c.id)).toBe(2);
+    const [stored] = await h.db.select().from(ruleExceptions).where(eq(ruleExceptions.id, id));
+    expect(stored!.notifiedAt).not.toBeNull();
+    expect(stored!.appliedAt!.getTime()).toBeGreaterThanOrEqual(stored!.notifiedAt!.getTime());
+  });
+
+  it('a recipient who cannot be reached is waived by a decider with a reason; never by the organizer', async () => {
+    const { org, c, id } = await approvedChange();
+    await h.db.update(users).set({ status: 'disabled' }).where(eq(users.username, 'note_ref'));
+    await h.drainJobs();
+    expect(await current(c.id)).toBe(1);
+    const failed = await h.db
+      .select()
+      .from(ruleExceptionNotices)
+      .where(eq(ruleExceptionNotices.status, 'failed'));
+    expect(failed).toHaveLength(1);
+    expect(failed[0]!.lastError).toBe('The account is not active');
+    await h.db.execute(
+      sql`INSERT INTO user_roles (user_id, role) SELECT id, 'moderator' FROM users WHERE username = 'org_note'`,
+    );
+    const byOrganizer = await post(
+      org,
+      `/admin/rule-exceptions/${id}/notices/${failed[0]!.id}/waive`,
+      { reason: 'Account disabled by staff' },
+    );
+    expect(byOrganizer.body.code).toBe('REVIEWER_CONFLICT');
+    const adm = await admin(h);
+    const waived = await post(adm, `/admin/rule-exceptions/${id}/notices/${failed[0]!.id}/waive`, {
+      reason: 'Account disabled by staff',
+    });
+    expect(waived.status, JSON.stringify(waived.body)).toBe(200);
+    await h.drainJobs();
+    expect(await current(c.id)).toBe(2);
+    expect(await audit(c.id)).toEqual(
+      expect.arrayContaining([
+        'competition.rule_notice_waived',
+        'competition.rule_exception_applied',
+      ]),
+    );
+  });
+
+  it('the new version never takes effect while a notice is only queued', async () => {
+    const { c, id } = await approvedChange(false);
+    // The apply job runs first: notices are still queued, so nothing changes.
+    expect(await h.app.get(RuleExceptionService).apply(id)).toBe('waiting_for_notices');
+    expect(await current(c.id)).toBe(1);
+    await h.drainJobs();
+    expect(await current(c.id)).toBe(2);
+  });
+});
+
+describe('independent referees (regression)', () => {
+  it('an active Official competition cannot lose its last referee; a replacement makes it possible', async () => {
+    const off = await organizer('org_refs', 'official');
+    await openCompetition(off, { isOfficial: true });
+    const own = await owner(h);
+    await stepUp(own);
+    await post(own, `/admin/competitions/${SLUG}/capacity-review/approve`, {
+      ruleVersionNo: 1,
+      reason: REASON,
+    });
+    await verifiedUser(h, 'ref_one');
+    await verifiedUser(h, 'ref_two');
+    const first = await post(off, `/competitions/${SLUG}/staff`, {
+      username: 'ref_one',
+      role: 'referee',
+      reason: REASON,
+    });
+    const refOne = first.body.staff.find((s: { username: string }) => s.username === 'ref_one');
+    // Before registration opens, the referee may still change.
+    const v = (await get(`/competitions/${SLUG}/manage`, off)).body.version;
+    await post(off, `/competitions/${SLUG}/publish`, { version: v });
+    h.clock.advance(DAY);
+    expect(
+      (await post(off, `/competitions/${SLUG}/open-registration`, { version: v + 1 })).status,
+    ).toBe(200);
+
+    const blocked = await post(off, `/competitions/${SLUG}/staff/${refOne.id}/revoke`, {
+      reason: REASON,
+    });
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.code).toBe('COMPETITION_STAFF_CONFLICT');
+    await rejectsWith(
+      h.db.execute(
+        sql`UPDATE competition_staff SET revoked_at = now(), revoke_reason = 'direct' WHERE id = ${refOne.id}`,
+      ),
+      /independent referee/,
+    );
+
+    expect(
+      (
+        await post(off, `/competitions/${SLUG}/staff`, {
+          username: 'ref_two',
+          role: 'referee',
+          reason: REASON,
+        })
+      ).status,
+    ).toBe(201);
+    const replaced = await post(off, `/competitions/${SLUG}/staff/${refOne.id}/revoke`, {
+      reason: REASON,
+    });
+    expect(replaced.status, JSON.stringify(replaced.body)).toBe(200);
+    expect(replaced.body.staff.map((s: { username: string }) => s.username)).toEqual(['ref_two']);
   });
 });

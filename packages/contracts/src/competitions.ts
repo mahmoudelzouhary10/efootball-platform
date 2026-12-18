@@ -222,6 +222,14 @@ export interface RuleExceptionItem {
   notifiedAt: string | null;
   appliedAt: string | null;
   proposedRules: CompetitionRules;
+  /** Rule-change notices: the change takes effect once none is queued or failed. */
+  notices: {
+    queued: number;
+    accepted: number;
+    failed: number;
+    waived: number;
+    failures: { id: string; username: string; attempts: number; lastError: string | null }[];
+  };
 }
 
 export interface RuleExceptionQueueResponse {

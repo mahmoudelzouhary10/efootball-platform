@@ -207,4 +207,29 @@ export class CompetitionController {
   ): Promise<RuleExceptionItem> {
     return this.exceptions.decide(auth, id, 'reject', body.reason);
   }
+
+  /** Recovery: queue every failed rule-change notice again. */
+  @Post('admin/rule-exceptions/:id/notices/resend')
+  @HttpCode(200)
+  @RequirePermissions(Permission.RULE_EXCEPTION_DECIDE)
+  resendNotices(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(competitionReasonSchema)) body: { reason: string },
+  ): Promise<RuleExceptionItem> {
+    return this.exceptions.resendFailedNotices(auth, id, body.reason);
+  }
+
+  /** Recovery: waive one failed notice with a reason (for example a disabled account). */
+  @Post('admin/rule-exceptions/:id/notices/:noticeId/waive')
+  @HttpCode(200)
+  @RequirePermissions(Permission.RULE_EXCEPTION_DECIDE)
+  waiveNotice(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('noticeId', ParseUUIDPipe) noticeId: string,
+    @Body(new ZodPipe(competitionReasonSchema)) body: { reason: string },
+  ): Promise<RuleExceptionItem> {
+    return this.exceptions.waiveNotice(auth, id, noticeId, body.reason);
+  }
 }

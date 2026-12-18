@@ -8,16 +8,26 @@ import {
   RuleExceptionRequestInput,
   ruleExceptionRequestSchema,
 } from '@efp/contracts';
-import { and, eq, isNull, or } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import { Clock } from '../../common/clock';
 import { AppError } from '../../common/errors/app-error';
 import { DB, Database, Tx, uniqueViolationConstraint } from '../../db/db.module';
-import { competitions, organizerProfiles, ruleExceptions } from '../../db/schema';
+import {
+  competitions,
+  organizerProfiles,
+  ruleExceptionNotices,
+  ruleExceptions,
+  users,
+} from '../../db/schema';
 import { Permission, permissionsFor } from '../access/permissions';
 import { AuditService } from '../audit/audit.service';
 import type { AuthContext } from '../identity/session.service';
 import { CompetitionNotice, Jobs } from '../jobs/job-definitions';
-import { JobsService } from '../jobs/jobs.service';
+import { JobContext, JobsService } from '../jobs/jobs.service';
+import { competitionNoticeEmail } from '../mail/templates';
+import { Mailer } from '../mail/mailer';
+import { STEP_UP_TTL_MS } from '../identity/identity.constants';
+import { APP_CONFIG, AppConfig } from '../../config/env';
 import {
   changedCriticalFields,
   criticalHash,
@@ -52,11 +62,19 @@ export class RuleExceptionService implements OnModuleInit {
     private readonly audit: AuditService,
     private readonly jobs: JobsService,
     private readonly competitionsSvc: CompetitionService,
+    private readonly mailer: Mailer,
+    @Inject(APP_CONFIG) private readonly cfg: AppConfig,
   ) {}
 
   onModuleInit(): void {
     this.jobs.register(Jobs.ruleExceptionApply, async ({ exceptionId }) => {
       await this.apply(exceptionId);
+    });
+    this.jobs.register(Jobs.ruleNoticeSend, async ({ noticeId }, job) => {
+      await this.sendNotice(noticeId, job);
+    });
+    this.jobs.register(Jobs.ruleExceptionSweep, async () => {
+      await this.sweep();
     });
   }
 
@@ -322,6 +340,16 @@ export class RuleExceptionService implements OnModuleInit {
             'This changes the workload of an Official event; only the owner can approve it',
           );
         }
+        // Same bar as the owner's capacity approval: a fresh code in this session.
+        const fresh =
+          auth.stepUpAt !== null && now.getTime() - auth.stepUpAt.getTime() <= STEP_UP_TTL_MS;
+        if (!fresh) {
+          throw new AppError(
+            403,
+            ErrorCode.STEP_UP_REQUIRED,
+            'Enter a code to confirm this action',
+          );
+        }
         capacityApproved = true;
       }
       await tx
@@ -334,24 +362,20 @@ export class RuleExceptionService implements OnModuleInit {
           capacityApproved,
         })
         .where(eq(ruleExceptions.id, e.id));
-      // Notices first (durable outbox, same transaction), then the change is applied by a job.
-      const recipients = [c!.organizerUserId, e.requestedBy, ...staff.map((s) => s.userId)];
-      await this.notify(
-        tx,
-        recipients,
-        notice({
-          type: 'rule_change_approved',
-          competitionName: c!.name,
-          slug: c!.slug,
-          fromVersion: e.fromVersion,
-          toVersion: e.toVersion,
-          changedFields: e.changedFields,
-          affectedRounds: e.affected,
-          affectedParticipants: e.affectedParticipants,
-          reason: e.reason,
-        }),
-      );
-      await tx.update(ruleExceptions).set({ notifiedAt: now }).where(eq(ruleExceptions.id, e.id));
+      // One tracked notice per recipient. The new version takes effect only once every notice is
+      // accepted by the mail provider (or waived with a reason): see `apply`.
+      const recipients = await this.activeRecipients(tx, [
+        c!.organizerUserId,
+        e.requestedBy,
+        ...staff.map((s) => s.userId),
+      ]);
+      for (const userId of recipients) {
+        const [n] = await tx
+          .insert(ruleExceptionNotices)
+          .values({ exceptionId: e.id, userId, createdAt: now })
+          .returning({ id: ruleExceptionNotices.id });
+        await this.jobs.enqueue(Jobs.ruleNoticeSend, { noticeId: n!.id }, { tx });
+      }
       await this.jobs.enqueue(Jobs.ruleExceptionApply, { exceptionId: e.id }, { tx });
       await this.audit.record(
         {
@@ -365,7 +389,7 @@ export class RuleExceptionService implements OnModuleInit {
             toVersion: e.toVersion,
             changedFields: e.changedFields,
             capacityApproved,
-            notified: new Set(recipients.filter(Boolean)).size,
+            notices: recipients.length,
             reason,
           },
         },
@@ -376,11 +400,22 @@ export class RuleExceptionService implements OnModuleInit {
     return item!;
   }
 
-  /** Applies an approved, notified exception once: the new version becomes current. */
-  async apply(exceptionId: string): Promise<'applied' | 'nothing_to_do'> {
+  /**
+   * Applies an approved exception once every notice has been accepted by the mail provider or
+   * waived: only then does the new version become current. Until then it does nothing (the last
+   * accepted notice, a waiver, a resend or the hourly sweep calls it again). Idempotent.
+   */
+  async apply(exceptionId: string): Promise<'applied' | 'waiting_for_notices' | 'nothing_to_do'> {
     return this.db.transaction(async (tx) => {
       const e = await this.lockException(exceptionId, tx);
-      if (e.status !== 'approved' || e.appliedAt || !e.notifiedAt) return 'nothing_to_do';
+      if (e.status !== 'approved' || e.appliedAt) return 'nothing_to_do';
+      const notices = await tx
+        .select({ status: ruleExceptionNotices.status })
+        .from(ruleExceptionNotices)
+        .where(eq(ruleExceptionNotices.exceptionId, e.id));
+      if (notices.some((n) => n.status === 'queued' || n.status === 'failed')) {
+        return 'waiting_for_notices';
+      }
       const [c] = await tx
         .select()
         .from(competitions)
@@ -394,6 +429,8 @@ export class RuleExceptionService implements OnModuleInit {
       }
       const rules = e.proposedRules as unknown as CompetitionRules;
       const now = this.clock.now();
+      // Every affected person has been told (provider accepted, or a recorded waiver).
+      await tx.update(ruleExceptions).set({ notifiedAt: now }).where(eq(ruleExceptions.id, e.id));
       await this.competitionsSvc.insertVersion(
         tx,
         c!.id,
@@ -428,12 +465,222 @@ export class RuleExceptionService implements OnModuleInit {
           action: 'competition.rule_exception_applied',
           targetType: 'competition',
           targetId: c!.id,
-          metadata: { exceptionId: e.id, versionNo: e.toVersion },
+          metadata: { exceptionId: e.id, versionNo: e.toVersion, notices: notices.length },
         },
         tx,
       );
       return 'applied';
     });
+  }
+
+  // ── notices: delivery, failure and recovery ────────────────────────────────
+
+  /**
+   * Sends one rule-change notice. Success means the mail provider accepted the message; reading it
+   * is never required. Failures are retried by the job queue with back-off; after the last attempt
+   * (or at once for an inactive account) the notice is marked failed, which holds the change back
+   * until a decider resends or waives it.
+   */
+  async sendNotice(noticeId: string, job: JobContext): Promise<void> {
+    const [row] = await this.db
+      .select({ n: ruleExceptionNotices, e: ruleExceptions, c: competitions, u: users })
+      .from(ruleExceptionNotices)
+      .innerJoin(ruleExceptions, eq(ruleExceptions.id, ruleExceptionNotices.exceptionId))
+      .innerJoin(competitions, eq(competitions.id, ruleExceptions.competitionId))
+      .innerJoin(users, eq(users.id, ruleExceptionNotices.userId))
+      .where(eq(ruleExceptionNotices.id, noticeId));
+    if (!row || row.n.status !== 'queued') return;
+    const { n, e, c, u } = row;
+    if (u.status !== 'active') {
+      await this.markFailed(n.id, n.attempts, 'The account is not active');
+      return;
+    }
+    const message = competitionNoticeEmail(
+      u.email,
+      u.username,
+      {
+        type: 'rule_change_approved',
+        competitionName: c.name,
+        slug: c.slug,
+        fromVersion: e.fromVersion,
+        toVersion: e.toVersion,
+        changedFields: e.changedFields,
+        affectedRounds: e.affected,
+        affectedParticipants: e.affectedParticipants,
+        reason: e.reason,
+      },
+      this.cfg.APP_PUBLIC_URL,
+    );
+    try {
+      await this.mailer.send({
+        ...message,
+        messageId: `<rule-notice-${n.id}-${n.attempts + 1}@efp.mail>`,
+      });
+    } catch (err) {
+      const error = (err instanceof Error ? err.message : String(err)).slice(0, 300);
+      if (job.retryCount >= Jobs.ruleNoticeSend.retryLimit) {
+        await this.markFailed(n.id, n.attempts + 1, error);
+        return;
+      }
+      await this.db
+        .update(ruleExceptionNotices)
+        .set({ attempts: n.attempts + 1, lastError: error })
+        .where(and(eq(ruleExceptionNotices.id, n.id), eq(ruleExceptionNotices.status, 'queued')));
+      throw err; // retried with back-off
+    }
+    await this.db.transaction(async (tx) => {
+      const updated = await tx
+        .update(ruleExceptionNotices)
+        .set({
+          status: 'accepted',
+          attempts: n.attempts + 1,
+          acceptedAt: this.clock.now(),
+          lastError: null,
+        })
+        .where(and(eq(ruleExceptionNotices.id, n.id), eq(ruleExceptionNotices.status, 'queued')))
+        .returning({ id: ruleExceptionNotices.id });
+      if (updated.length)
+        await this.jobs.enqueue(Jobs.ruleExceptionApply, { exceptionId: e.id }, { tx });
+    });
+  }
+
+  private async markFailed(noticeId: string, attempts: number, error: string): Promise<void> {
+    await this.db
+      .update(ruleExceptionNotices)
+      .set({ status: 'failed', attempts, lastError: error, failedAt: this.clock.now() })
+      .where(and(eq(ruleExceptionNotices.id, noticeId), eq(ruleExceptionNotices.status, 'queued')));
+  }
+
+  /** Recovery: queues every failed notice of an approved exception again. */
+  async resendFailedNotices(
+    auth: AuthContext,
+    exceptionId: string,
+    reason: string,
+  ): Promise<RuleExceptionItem> {
+    await this.db.transaction(async (tx) => {
+      const e = await this.lockException(exceptionId, tx);
+      if (e.status !== 'approved' || e.appliedAt) {
+        throw new AppError(
+          409,
+          ErrorCode.COMPETITION_STATE,
+          'Only an approved change that is not in force yet has notices to resend',
+        );
+      }
+      const failed = await tx
+        .update(ruleExceptionNotices)
+        .set({ status: 'queued', failedAt: null })
+        .where(
+          and(
+            eq(ruleExceptionNotices.exceptionId, e.id),
+            eq(ruleExceptionNotices.status, 'failed'),
+          ),
+        )
+        .returning({ id: ruleExceptionNotices.id });
+      if (failed.length === 0)
+        throw new AppError(409, ErrorCode.COMPETITION_STATE, 'No notice has failed');
+      for (const f of failed)
+        await this.jobs.enqueue(Jobs.ruleNoticeSend, { noticeId: f.id }, { tx });
+      await this.audit.record(
+        {
+          actorUserId: auth.userId,
+          action: 'competition.rule_notices_resent',
+          targetType: 'competition',
+          targetId: e.competitionId,
+          metadata: { exceptionId: e.id, notices: failed.length, reason },
+        },
+        tx,
+      );
+    });
+    const [item] = await listRuleExceptions(this.db, eq(ruleExceptions.id, exceptionId), 1);
+    return item!;
+  }
+
+  /**
+   * Recovery: a decider waives one failed notice with a reason (for example a disabled account).
+   * Never for the person who requested the change or decided it.
+   */
+  async waiveNotice(
+    auth: AuthContext,
+    exceptionId: string,
+    noticeId: string,
+    reason: string,
+  ): Promise<RuleExceptionItem> {
+    await this.db.transaction(async (tx) => {
+      const e = await this.lockException(exceptionId, tx);
+      if (e.status !== 'approved' || e.appliedAt) {
+        throw new AppError(
+          409,
+          ErrorCode.COMPETITION_STATE,
+          'Only an approved change that is not in force yet has notices to waive',
+        );
+      }
+      const [c] = await tx.select().from(competitions).where(eq(competitions.id, e.competitionId));
+      const staff = await this.competitionsSvc.activeStaff(c!.id, tx);
+      if (
+        c!.organizerUserId === auth.userId ||
+        staff.some((s) => s.userId === auth.userId) ||
+        e.requestedBy === auth.userId
+      ) {
+        throw new AppError(
+          409,
+          ErrorCode.REVIEWER_CONFLICT,
+          'You cannot waive notices for a competition you organize, staff or asked to change',
+        );
+      }
+      const waived = await tx
+        .update(ruleExceptionNotices)
+        .set({
+          status: 'waived',
+          waivedBy: auth.userId,
+          waivedAt: this.clock.now(),
+          waiveReason: reason,
+        })
+        .where(
+          and(
+            eq(ruleExceptionNotices.id, noticeId),
+            eq(ruleExceptionNotices.exceptionId, e.id),
+            eq(ruleExceptionNotices.status, 'failed'),
+          ),
+        )
+        .returning({ userId: ruleExceptionNotices.userId });
+      if (waived.length === 0)
+        throw new AppError(409, ErrorCode.COMPETITION_STATE, 'Only a failed notice can be waived');
+      await this.jobs.enqueue(Jobs.ruleExceptionApply, { exceptionId: e.id }, { tx });
+      await this.audit.record(
+        {
+          actorUserId: auth.userId,
+          action: 'competition.rule_notice_waived',
+          targetType: 'competition',
+          targetId: e.competitionId,
+          metadata: { exceptionId: e.id, noticeId, userId: waived[0]!.userId, reason },
+        },
+        tx,
+      );
+    });
+    const [item] = await listRuleExceptions(this.db, eq(ruleExceptions.id, exceptionId), 1);
+    return item!;
+  }
+
+  /** Hourly: re-checks every approved exception not in force yet (a lost apply job is harmless). */
+  async sweep(): Promise<number> {
+    const open = await this.db
+      .select({ id: ruleExceptions.id })
+      .from(ruleExceptions)
+      .where(and(eq(ruleExceptions.status, 'approved'), isNull(ruleExceptions.appliedAt)));
+    let applied = 0;
+    for (const { id } of open) if ((await this.apply(id)) === 'applied') applied += 1;
+    return applied;
+  }
+
+  /** Active accounts among the given users, deduplicated. */
+  private async activeRecipients(tx: Tx, userIds: (string | null)[]): Promise<string[]> {
+    const ids = [...new Set(userIds.filter((u): u is string => !!u))];
+    if (ids.length === 0) return [];
+    const rows = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(and(inArray(users.id, ids), eq(users.status, 'active')));
+    return rows.map((r) => r.id).sort();
   }
 
   // ── helpers ────────────────────────────────────────────────────────────────

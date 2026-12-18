@@ -126,6 +126,10 @@ export interface RuleExceptionJob {
   exceptionId: string;
 }
 
+export interface RuleNoticeJob {
+  noticeId: string;
+}
+
 export interface MfaResetJob {
   requestId: string;
 }
@@ -155,8 +159,8 @@ export const Jobs = {
     deadLetter: true,
   }),
   /**
-   * Applies an approved rule exception once its notices are queued (plan §1.1: entries are
-   * notified before the new version takes effect). Idempotent.
+   * Applies an approved rule exception once every notice was accepted by the mail provider (or
+   * waived with a reason). Does nothing until then; idempotent.
    */
   ruleExceptionApply: define<RuleExceptionJob>({
     name: 'competitions.rule-exception.apply',
@@ -165,6 +169,25 @@ export const Jobs = {
     retryBackoff: true,
     expireInSeconds: 60,
     deadLetter: true,
+  }),
+  /** Sends one rule-change notice; records provider acceptance or, after the last try, failure. */
+  ruleNoticeSend: define<RuleNoticeJob>({
+    name: 'competitions.rule-notice.send',
+    retryLimit: 8,
+    retryDelay: 30,
+    retryBackoff: true,
+    expireInSeconds: 120,
+    deadLetter: true,
+  }),
+  /** Hourly safety net: re-checks approved exceptions not applied yet (lost jobs, recovery). */
+  ruleExceptionSweep: define<Record<string, never>>({
+    name: 'competitions.rule-exception.sweep',
+    retryLimit: 2,
+    retryDelay: 60,
+    retryBackoff: false,
+    expireInSeconds: 120,
+    deadLetter: false,
+    cron: '53 * * * *',
   }),
   /** Safety net: applies any due role change whose own job was lost. */
   roleChangeSweep: define<Record<string, never>>({
