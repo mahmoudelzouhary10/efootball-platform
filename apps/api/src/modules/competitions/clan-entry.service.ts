@@ -361,7 +361,7 @@ export class ClanEntryService implements OnModuleInit {
   async lockRostersAction(auth: AuthContext, slug: string, version: number) {
     const id = await this.db.transaction(async (tx) => {
       const { c, actor } = await this.competitionsSvc.lockForChange(auth, slug, tx, [...MANAGERS]);
-      this.competitionsSvc.expectStatus(c, ['registration_closed', 'entry_check_in']);
+      this.competitionsSvc.expectStatus(c, ['registration_closed', 'entry_check_in', 'seeding']);
       this.competitionsSvc.expectVersion(c, version);
       const rules = await this.competitionsSvc.currentRules(c, tx);
       if (c.entryType !== 'clan' || rules.roster?.lock !== 'scheduled' || !c.rosterLockAt) {

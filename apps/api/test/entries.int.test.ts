@@ -428,10 +428,11 @@ describe('competition check-in before the draw', () => {
     expect((await statusOf('ci_late'))!.status).toBe('waitlisted');
     expect((await statusOf('ci_a'))!.status).toBe('confirmed');
     // No match, no result, no loss: nothing exists for ci_b but the withdrawn entry.
-    const tables = await h.db.execute<{ n: string }>(
-      sql`SELECT count(*)::text AS n FROM information_schema.tables WHERE table_name IN ('fixtures', 'fixture_results')`,
+    // (P03-06 added the fixtures table: the check-in close creates no fixture in it.)
+    const fixtureRows = await h.db.execute<{ n: string }>(
+      sql`SELECT count(*)::text AS n FROM fixtures`,
     );
-    expect(tables.rows[0]!.n).toBe('0');
+    expect(fixtureRows.rows[0]!.n).toBe('0');
     await h.drainJobs();
     const notice = h.mailer.sent.find(
       (m) => m.to === 'ci_b@example.com' && m.subject.includes('missing check-in'),

@@ -390,3 +390,95 @@ export interface CompetitionManageResponse extends CompetitionResponse {
 export interface CompetitionListResponse {
   items: CompetitionSummary[];
 }
+
+// ── Seeding, draws and fixtures (P03-06) ───────────────────────────────────
+
+export const setSeedsSchema = z.strictObject({
+  version: z.number().int().min(1),
+  /** Seeds 1..s for some confirmed entries; the rest stay unseeded and are drawn. */
+  seeds: z
+    .array(z.strictObject({ entryId: z.uuid(), seed: z.number().int().min(1).max(1024) }))
+    .max(1024),
+  reason: reasonSchema,
+});
+export type SetSeedsInput = z.infer<typeof setSeedsSchema>;
+
+export const runDrawSchema = z.strictObject({
+  version: z.number().int().min(1),
+  /** Chosen by the caller once; a retried request returns the same draw. */
+  requestKey: z.uuid(),
+  /** Round windows, stored in UTC: round n opens at startsAt + (n − 1) × roundHours. */
+  schedule: z.strictObject({
+    startsAt: isoInstant,
+    roundHours: z
+      .number()
+      .int()
+      .min(1)
+      .max(24 * 14),
+  }),
+});
+export type RunDrawInput = z.infer<typeof runDrawSchema>;
+
+export type FixtureSourceItem =
+  | { entry: string }
+  | { winner_of: string }
+  | { group_rank: [string, number, number] }
+  | { bye: true };
+
+export interface FixtureItem {
+  id: string;
+  key: string;
+  round: number;
+  groupNo: number;
+  position: number;
+  leg: number;
+  status: 'awaiting_sources' | 'scheduled' | 'bye' | 'retired';
+  home: string | null;
+  away: string | null;
+  homeSource: FixtureSourceItem;
+  awaySource: FixtureSourceItem;
+  windowOpensAt: string;
+  windowClosesAt: string;
+  drawRevision: number;
+}
+
+export interface DrawItem {
+  revision: number;
+  authoritative: boolean;
+  algorithm: string;
+  algorithmVersion: string;
+  randomness: string;
+  inputs: Record<string, unknown>;
+  result: Record<string, unknown>;
+  performedAt: string;
+  redrawReason: string | null;
+}
+
+export interface StageItem {
+  id: string;
+  order: number;
+  type: 'single_elimination' | 'round_robin' | 'groups' | 'knockout';
+  status: 'pending' | 'drawn' | 'in_progress' | 'completed';
+  config: Record<string, unknown>;
+  authoritativeDrawRevision: number | null;
+  draws: DrawItem[];
+  fixtures: FixtureItem[];
+}
+
+/** Public: the draw is published in full, so anyone can recompute it. Entry ids name entrants. */
+export interface CompetitionDrawResponse {
+  seedsPublishedAt: string | null;
+  seeds: { entryId: string; seed: number }[];
+  entrants: { entryId: string; name: string }[];
+  stages: StageItem[];
+}
+
+export interface RedrawRequestItem {
+  id: string;
+  competitionSlug: string;
+  fromRevision: number;
+  reason: string;
+  status: 'pending' | 'approved' | 'rejected' | 'withdrawn';
+  decisionReason: string | null;
+  createdAt: string;
+}

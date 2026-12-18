@@ -15,3 +15,9 @@ export * from './standings';
 export * from './playoff';
 export * from './caps';
 export { nextPowerOfTwo } from './util';
+
+/**
+ * Published with every draw. Bump it whenever an algorithm's output for the same inputs and
+ * randomness would change, so a stored draw always names the code that recomputes it.
+ */
+export const ALGORITHM_VERSION = 'efp-engine/1';

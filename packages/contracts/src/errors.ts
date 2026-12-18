@@ -116,6 +116,12 @@ export const ErrorCode = {
   PLAYER_ALREADY_ON_ROSTER: 'PLAYER_ALREADY_ON_ROSTER',
   /** The roster is locked; only an audited late addition by staff can change it. */
   ROSTER_LOCKED: 'ROSTER_LOCKED',
+  /** The draw cannot run yet: the details list every unmet condition (P03-06). */
+  DRAW_NOT_READY: 'DRAW_NOT_READY',
+  /** A stage has had its two redraws (revision 3 is the last). */
+  REDRAW_LIMIT: 'REDRAW_LIMIT',
+  /** Seeds are published and can no longer change. */
+  SEEDS_PUBLISHED: 'SEEDS_PUBLISHED',
   /** Kicking a player from a locked competition roster needs a written reason (O-9). */
   KICK_REASON_REQUIRED: 'KICK_REASON_REQUIRED',
 } as const;
