@@ -291,14 +291,12 @@ export class ClanEntryService implements OnModuleInit {
         throw new AppError(409, ErrorCode.COMPETITION_STATE, 'This player has left the clan');
       const now = this.clock.now();
       await this.revokeCaptain(tx, entry.id, auth.userId, 'leader_revoked');
-      await tx
-        .insert(entryCaptains)
-        .values({
-          entryId: entry.id,
-          rosterMemberId: member.id,
-          appointedBy: auth.userId,
-          appointedAt: now,
-        });
+      await tx.insert(entryCaptains).values({
+        entryId: entry.id,
+        rosterMemberId: member.id,
+        appointedBy: auth.userId,
+        appointedAt: now,
+      });
       await this.entriesSvc.record(tx, auth.userId, c, 'competition.captain_appointed', {
         entryId: entry.id,
         playerId: member.playerProfileId,
@@ -461,15 +459,13 @@ export class ClanEntryService implements OnModuleInit {
         kept += 1;
       }
       const [clan] = await tx.select().from(clans).where(eq(clans.id, entry.clanId!));
-      await tx
-        .insert(entryClanSnapshots)
-        .values({
-          entryId: entry.id,
-          clanName: clan!.name,
-          clanTag: clan!.tag,
-          logoMediaId: clan!.logoMediaId,
-          takenAt: now,
-        });
+      await tx.insert(entryClanSnapshots).values({
+        entryId: entry.id,
+        clanName: clan!.name,
+        clanTag: clan!.tag,
+        logoMediaId: clan!.logoMediaId,
+        takenAt: now,
+      });
       const state = kept < rules.roster!.min ? 'incomplete' : 'locked';
       await tx
         .update(entries)
