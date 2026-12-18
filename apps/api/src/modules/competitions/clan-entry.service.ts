@@ -66,6 +66,10 @@ export class ClanEntryService implements OnModuleInit {
 
   onModuleInit(): void {
     this.clanMembership.onMembershipEnded((tx, event) => this.recordDeparture(tx, event));
+    this.entriesSvc.onEntryEnded(async (tx, e, reason) => {
+      await this.revokeCaptain(tx, e.id, null, 'competition_ended');
+      await this.releaseRoster(tx, e, null, reason);
+    });
     this.entriesSvc.onRegistrationClosed(async (tx, c, actorUserId) => {
       if (c.entryType !== 'clan') return null;
       const rules = await this.competitionsSvc.currentRules(c, tx);
@@ -191,9 +195,9 @@ export class ClanEntryService implements OnModuleInit {
         'leader',
         'co_leader',
       ]);
-      this.expectEditable(entry);
-      await this.expectNotRostered(tx, c.id, username);
       const rules = await this.competitionsSvc.currentRules(c, tx);
+      this.expectEditable(entry, c, rules);
+      await this.expectNotRostered(tx, c.id, username);
       const count = await this.rosterSize(tx, entry.id);
       if (count >= rules.roster!.max) {
         throw new AppError(422, ErrorCode.COMPETITION_INVALID, 'The roster is full', {
@@ -239,7 +243,7 @@ export class ClanEntryService implements OnModuleInit {
         'leader',
         'co_leader',
       ]);
-      this.expectEditable(entry);
+      this.expectEditable(entry, c, await this.competitionsSvc.currentRules(c, tx));
       const member = await this.memberByUsername(tx, entry.id, username);
       await this.removeRow(tx, member, auth.userId, 'Removed by a clan official');
       await this.entriesSvc.record(tx, auth.userId, c, 'competition.roster_removed', {
@@ -418,8 +422,49 @@ export class ClanEntryService implements OnModuleInit {
         .from(entryRosterMembers)
         .where(and(eq(entryRosterMembers.entryId, entry.id), isNull(entryRosterMembers.removedAt)))
         .for('update');
+      const departedIds = new Set(
+        members.length
+          ? (
+              await tx
+                .select({ id: entryRosterDepartures.rosterMemberId })
+                .from(entryRosterDepartures)
+                .where(
+                  inArray(
+                    entryRosterDepartures.rosterMemberId,
+                    members.map((m) => m.id),
+                  ),
+                )
+            ).map((r) => r.id)
+          : [],
+      );
       let kept = 0;
       for (const m of members) {
+        if (departedIds.has(m.id)) {
+          // Left after the published lock time: on the snapshot as they were, marked departed.
+          const [snap] = await tx
+            .select({
+              role: clanMemberships.role,
+              displayName: playerProfiles.displayName,
+              verifiedAt: playerProfiles.gameIdVerifiedAt,
+            })
+            .from(entryRosterDepartures)
+            .innerJoin(
+              clanMemberships,
+              eq(clanMemberships.id, entryRosterDepartures.clanMembershipId),
+            )
+            .innerJoin(playerProfiles, eq(playerProfiles.id, clanMemberships.playerId))
+            .where(eq(entryRosterDepartures.rosterMemberId, m.id));
+          await tx
+            .update(entryRosterMembers)
+            .set({
+              lockedAt: now,
+              clanRoleAtLock: snap!.role,
+              displayNameAtLock: snap!.displayName,
+              gameIdVerifiedAtLock: snap!.verifiedAt !== null,
+            })
+            .where(eq(entryRosterMembers.id, m.id));
+          continue;
+        }
         const problem = await this.memberStillEligible(tx, c, entry.clanId!, m.playerProfileId);
         if (problem) {
           await this.removeRow(tx, m, actorUserId, `Not eligible at the roster lock: ${problem}`);
@@ -620,7 +665,9 @@ export class ClanEntryService implements OnModuleInit {
       )
       .for('update', { of: entryRosterMembers });
     for (const { m, e, c } of rows) {
-      if (m.lockedAt === null) {
+      const lockPassed =
+        event.at >= this.effectiveLockAt(c, await this.competitionsSvc.currentRules(c, tx));
+      if (m.lockedAt === null && !lockPassed) {
         // Before the lock: the player simply leaves the roster.
         await this.removeRow(
           tx,
@@ -644,7 +691,8 @@ export class ClanEntryService implements OnModuleInit {
           'This player is on a locked competition roster; give a reason for the kick',
         );
       }
-      // After the lock: the snapshot stays; the departure is recorded beside it (O-9).
+      // After the lock (or its published time, if the lock action has not run yet): the row stays
+      // and the departure is recorded beside it (O-9). The lock action snapshots such rows.
       await tx.insert(entryRosterDepartures).values({
         rosterMemberId: m.id,
         departedAt: event.at,
@@ -686,12 +734,57 @@ export class ClanEntryService implements OnModuleInit {
       })
       .where(eq(entries.id, entry.id));
     await this.revokeCaptain(tx, entry.id, byUserId, 'competition_ended');
+    await this.releaseRoster(tx, entry, byUserId, `Entry withdrawn: ${reason}`);
     await this.entriesSvc.record(tx, byUserId, c, 'competition.entry_withdrawn', {
       entryId: entry.id,
       from: entry.status,
       reason,
     });
     if (entry.status === 'confirmed') await this.entriesSvc.fillFromWaitlist(tx, c.id, byUserId);
+  }
+
+  /**
+   * An entry that ends before its roster locks gives its players back: unlocked rows are marked
+   * removed with the reason (kept as history), so they may be rostered again. Locked rows and rows
+   * with a departure record stay: O-9 still binds them.
+   */
+  async releaseRoster(
+    tx: Tx,
+    entry: Entry,
+    byUserId: string | null,
+    reason: string,
+  ): Promise<number> {
+    const rows = await tx
+      .select({ id: entryRosterMembers.id })
+      .from(entryRosterMembers)
+      .leftJoin(
+        entryRosterDepartures,
+        eq(entryRosterDepartures.rosterMemberId, entryRosterMembers.id),
+      )
+      .where(
+        and(
+          eq(entryRosterMembers.entryId, entry.id),
+          isNull(entryRosterMembers.removedAt),
+          isNull(entryRosterMembers.lockedAt),
+          isNull(entryRosterDepartures.id),
+        ),
+      )
+      .for('update', { of: entryRosterMembers });
+    if (rows.length === 0) return 0;
+    await tx
+      .update(entryRosterMembers)
+      .set({
+        removedAt: this.clock.now(),
+        removedBy: byUserId,
+        removalReason: reason.slice(0, 500),
+      })
+      .where(
+        inArray(
+          entryRosterMembers.id,
+          rows.map((r) => r.id),
+        ),
+      );
+    return rows.length;
   }
 
   /** Locks clan (share), competition and entry, and checks the caller's role for that entry. */
@@ -899,8 +992,18 @@ export class ClanEntryService implements OnModuleInit {
     await this.revokeCaptainOf(tx, m.id, byUserId, 'removed_from_roster');
   }
 
-  private expectEditable(entry: Entry): void {
-    if (entry.rosterState !== 'editable') {
+  /**
+   * The published moment the rosters lock: registration close, or the separately published lock
+   * time. It applies even when the lock action itself runs late.
+   */
+  effectiveLockAt(c: Competition, rules: CompetitionRules): Date {
+    return rules.roster?.lock === 'scheduled' && c.rosterLockAt
+      ? c.rosterLockAt
+      : c.registrationClosesAt;
+  }
+
+  private expectEditable(entry: Entry, c: Competition, rules: CompetitionRules): void {
+    if (entry.rosterState !== 'editable' || this.clock.now() >= this.effectiveLockAt(c, rules)) {
       throw new AppError(
         409,
         ErrorCode.ROSTER_LOCKED,

@@ -570,5 +570,154 @@ describe('staff conflicts in both directions', () => {
   });
 });
 
+describe('the published roster deadline', () => {
+  it('registration-close lock: editing stops at the published time even if the close is late; O-9 applies from then', async () => {
+    const org = await organizer();
+    await openClanCompetition(org);
+    const t = await clan('TGU', 'tgu_lead', [], ['karim', 'mem2', 'mem3', 'mem4']);
+    const n = await clan('NRD', 'nrd_lead', [], ['nrd1', 'nrd2']);
+    const tgu = (await registerClan(t.tgu_lead!, 'TGU', ['karim', 'mem2', 'mem3'])).body;
+    await registerClan(n.nrd_lead!, 'NRD', ['nrd1', 'nrd2']);
+    h.clock.advance(4 * DAY); // past registration close; the organizer has not closed yet
+    const path = `/competitions/${SLUG}/clan-entries/${tgu.id}/roster`;
+    const add = await post(t.tgu_lead!, path, { username: 'mem4' });
+    expect(add.status).toBe(409);
+    expect(add.body.code).toBe('ROSTER_LOCKED');
+    const remove = await post(t.tgu_lead!, `${path}/remove`, { username: 'mem3' });
+    expect(remove.body.code).toBe('ROSTER_LOCKED');
+    // A kick after the published time needs a reason, like after the lock.
+    const bare = await post(t.tgu_lead!, '/clans/TGU/members/mem3/kick');
+    expect(bare.body.code).toBe('KICK_REASON_REQUIRED');
+    // Karim leaves now: his row stays, with a departure record.
+    expect((await post(t.karim!, '/clans/TGU/leave')).status).toBe(204);
+    let karim = (await rosterRows(tgu.id)).find((r) => r.username === 'karim')!;
+    expect(karim.m.removedAt).toBeNull();
+    expect(karim.departure).toMatchObject({ kind: 'left' });
+
+    const res = await post(org, `/competitions/${SLUG}/close-registration`, {
+      version: await version(org),
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    karim = (await rosterRows(tgu.id)).find((r) => r.username === 'karim')!;
+    expect(karim.m.lockedAt).not.toBeNull();
+    expect(karim.m.clanRoleAtLock).toBe('member');
+    const [row] = await h.db.select().from(entries).where(eq(entries.id, tgu.id));
+    expect(row!.rosterState).toBe('locked');
+    // He cannot represent NRD in this competition.
+    await joinClan('NRD', 'karim');
+    const nrd = (await get(`/competitions/${SLUG}/manage/entries`, org)).body.items.find(
+      (e: { clan: { tag: string } }) => e.clan.tag === 'NRD',
+    );
+    const late = await post(org, `/competitions/${SLUG}/clan-entries/${nrd.id}/late-addition`, {
+      username: 'karim',
+      reason: REASON,
+    });
+    expect(late.body.code).toBe('PLAYER_ALREADY_ON_ROSTER');
+  });
+
+  it('scheduled lock: editing continues after close until the published lock time, then stops before the lock action', async () => {
+    const org = await organizer();
+    const now = h.clock.now().getTime();
+    await openClanCompetition(org, {
+      rules: rules({ lock: 'scheduled' }),
+      rosterLockAt: new Date(now + 6 * DAY).toISOString(),
+    });
+    const t = await clan('TGU', 'tgu_lead', [], ['karim', 'mem2', 'mem3', 'mem4']);
+    const tgu = (await registerClan(t.tgu_lead!, 'TGU', ['karim', 'mem2'])).body;
+    await closeRegistration(org); // now = +5 days
+    const path = `/competitions/${SLUG}/clan-entries/${tgu.id}/roster`;
+    expect((await post(t.tgu_lead!, path, { username: 'mem3' })).status).toBe(200);
+    h.clock.advance(DAY); // the published lock time; the lock action has not run
+    const late = await post(t.tgu_lead!, path, { username: 'mem4' });
+    expect(late.body.code).toBe('ROSTER_LOCKED');
+    expect((await post(t.karim!, '/clans/TGU/leave')).status).toBe(204);
+    const lock = await post(org, `/competitions/${SLUG}/lock-rosters`, {
+      version: await version(org),
+    });
+    expect(lock.status, JSON.stringify(lock.body)).toBe(200);
+    const rows = await rosterRows(tgu.id);
+    expect(
+      rows
+        .filter((r) => r.m.lockedAt !== null)
+        .map((r) => r.username)
+        .sort(),
+    ).toEqual(['karim', 'mem2', 'mem3']);
+    expect(rows.find((r) => r.username === 'karim')!.departure).not.toBeNull();
+  });
+});
+
+describe('releasing roster reservations', () => {
+  it('a clan withdrawn before the lock frees its players, keeps the history, and they can register again', async () => {
+    const org = await organizer();
+    const c = await openClanCompetition(org);
+    const t = await clan('TGU', 'tgu_lead', [], ['karim', 'mem2']);
+    const n = await clan('NRD', 'nrd_lead', [], ['nrd1']);
+    const tgu = (await registerClan(t.tgu_lead!, 'TGU', ['karim', 'mem2'])).body;
+    await post(t.tgu_lead!, `/competitions/${SLUG}/clan-entries/${tgu.id}/captain`, {
+      username: 'karim',
+    });
+    const w = await post(t.tgu_lead!, `/competitions/${SLUG}/clan-entries/${tgu.id}/withdraw`, {
+      reason: 'Not enough players this month',
+    });
+    expect(w.status, JSON.stringify(w.body)).toBe(200);
+    const rows = await rosterRows(tgu.id);
+    expect(rows).toHaveLength(2);
+    expect(
+      rows.every((r) => r.m.removalReason === 'Entry withdrawn: Not enough players this month'),
+    ).toBe(true);
+    expect(await activeCaptain(tgu.id)).toBeNull();
+    expect(await actions(c.id)).toContain('competition.entry_withdrawn');
+    // The same clan registers again with the same players.
+    const again = await registerClan(t.tgu_lead!, 'TGU', ['karim', 'mem2']);
+    expect(again.status, JSON.stringify(again.body)).toBe(201);
+    // Withdraw again; Karim moves to NRD and plays for it.
+    await post(t.tgu_lead!, `/competitions/${SLUG}/clan-entries/${again.body.id}/withdraw`, {});
+    await post(t.karim!, '/clans/TGU/leave');
+    await joinClan('NRD', 'karim');
+    const nrd = await registerClan(n.nrd_lead!, 'NRD', ['nrd1', 'karim']);
+    expect(nrd.status, JSON.stringify(nrd.body)).toBe(201);
+  });
+
+  it('a rejected clan entry frees its players', async () => {
+    const org = await organizer();
+    await openClanCompetition(org, {
+      rules: { ...rules(), registration: { approval: 'manual', waitingList: true } },
+    });
+    const t = await clan('TGU', 'tgu_lead', [], ['karim', 'mem2']);
+    const tgu = (await registerClan(t.tgu_lead!, 'TGU', ['karim', 'mem2'])).body;
+    expect(tgu.status).toBe('pending');
+    const r = await post(org, `/competitions/${SLUG}/entries/${tgu.id}/reject`, { reason: REASON });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const rows = await rosterRows(tgu.id);
+    expect(rows.every((x) => x.m.removalReason === `Entry rejected: ${REASON}`)).toBe(true);
+    expect((await registerClan(t.tgu_lead!, 'TGU', ['karim', 'mem2'])).status).toBe(201);
+  });
+
+  it('a withdrawal after the lock keeps the locked restrictions (O-9)', async () => {
+    const org = await organizer();
+    await openClanCompetition(org);
+    const t = await clan('TGU', 'tgu_lead', [], ['karim', 'mem2']);
+    const n = await clan('NRD', 'nrd_lead', [], ['nrd1', 'nrd2']);
+    const tgu = (await registerClan(t.tgu_lead!, 'TGU', ['karim', 'mem2'])).body;
+    const nrd = (await registerClan(n.nrd_lead!, 'NRD', ['nrd1', 'nrd2'])).body;
+    await h.db.update(users).set({ status: 'disabled' }).where(eq(users.username, 'mem2'));
+    await closeRegistration(org);
+    const w = await post(org, `/competitions/${SLUG}/clan-entries/${tgu.id}/staff-withdraw`, {
+      reason: REASON,
+    });
+    expect(w.status, JSON.stringify(w.body)).toBe(200);
+    const karim = (await rosterRows(tgu.id)).find((r) => r.username === 'karim')!;
+    expect(karim.m.removedAt).toBeNull();
+    expect(karim.m.lockedAt).not.toBeNull();
+    await post(t.karim!, '/clans/TGU/leave');
+    await joinClan('NRD', 'karim');
+    const late = await post(org, `/competitions/${SLUG}/clan-entries/${nrd.id}/late-addition`, {
+      username: 'karim',
+      reason: REASON,
+    });
+    expect(late.body.code).toBe('PLAYER_ALREADY_ON_ROSTER');
+  });
+});
+
 void competitions;
 void players;

@@ -297,6 +297,7 @@ export class EntryService {
           version: entry.version + 1,
         })
         .where(eq(entries.id, entry.id));
+      await this.entryEnded(tx, entry, `Entry rejected: ${reason}`);
       await this.notifyEntry(tx, entry, c, {
         type: 'entry_rejected',
         competitionName: c.name,
@@ -309,6 +310,18 @@ export class EntryService {
       });
     });
     return this.manageItem(entryId);
+  }
+
+  private entryEndedHook?: (tx: Tx, e: Entry, reason: string) => Promise<void>;
+
+  /** ClanEntryService releases a clan entry's unlocked roster when the entry ends. */
+  onEntryEnded(hook: NonNullable<EntryService['entryEndedHook']>): void {
+    this.entryEndedHook = hook;
+  }
+
+  /** Module-internal: the entry left the active statuses (withdrawn or rejected). */
+  async entryEnded(tx: Tx, e: Entry, reason: string): Promise<void> {
+    if (e.entrantType === 'clan') await this.entryEndedHook?.(tx, e, reason);
   }
 
   /** registration_open → registration_closed, at or after the published closing time. */
@@ -446,6 +459,7 @@ export class EntryService {
             version: e.version + 1,
           })
           .where(eq(entries.id, e.id));
+        await this.entryEnded(tx, e, 'Entry withdrawn: did not check in');
         await this.notifyEntry(tx, e, c, {
           type: 'entry_withdrawn_no_check_in',
           competitionName: c.name,
@@ -626,6 +640,7 @@ export class EntryService {
             version: e.version + 1,
           })
           .where(eq(entries.id, e.id));
+        await this.entryEnded(tx, e, `Entry rejected: no longer eligible: ${problem.reason}`);
         await this.notifyEntry(tx, e, c, {
           type: 'entry_rejected',
           competitionName: c.name,
