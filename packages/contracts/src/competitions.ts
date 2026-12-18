@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { contactUrlSchema } from './clans';
+import { clanTagSchema, contactUrlSchema } from './clans';
 import { OrganizerTier } from './organizers';
 import { reasonSchema } from './security';
 
@@ -266,15 +266,52 @@ export const withdrawEntrySchema = z.strictObject({
   reason: z.string().trim().min(3).max(300).optional(),
 });
 
+export interface RosterMemberItem {
+  username: string;
+  displayName: string;
+  /** Verification status only; never the Game ID. After the lock: as it was at the lock. */
+  gameIdVerified: boolean;
+  clanRole: 'leader' | 'co_leader' | 'member';
+  captain: boolean;
+  locked: boolean;
+  lateAddition: boolean;
+  departed: { kind: 'left' | 'kicked'; at: string } | null;
+}
+
 export interface EntryItem {
   id: string;
   status: EntryStatus;
   /** 1-based place on the waiting list, while waitlisted. */
   waitlistPosition: number | null;
-  player: { username: string; displayName: string; countryCode: string; gameIdVerified: boolean };
+  /** Individual entries. */
+  player: {
+    username: string;
+    displayName: string;
+    countryCode: string;
+    gameIdVerified: boolean;
+  } | null;
+  /** Clan entries: after the lock, the identity as it was at the lock (O-6). */
+  clan: { name: string; tag: string } | null;
+  rosterState: 'editable' | 'incomplete' | 'locked' | null;
+  roster: RosterMemberItem[] | null;
   registeredAt: string;
   checkedInAt: string | null;
 }
+
+export const clanUsernameSchema = z.string().trim().min(3).max(20);
+
+export const registerClanSchema = z.strictObject({
+  clanTag: clanTagSchema,
+  roster: z.array(clanUsernameSchema).min(1).max(30),
+});
+export type RegisterClanInput = z.infer<typeof registerClanSchema>;
+
+export const rosterPlayerSchema = z.strictObject({ username: clanUsernameSchema });
+
+export const lateAdditionSchema = z.strictObject({
+  username: clanUsernameSchema,
+  reason: reasonSchema,
+});
 
 export interface EntryListResponse {
   confirmed: EntryItem[];

@@ -127,6 +127,13 @@
       "when": 1797566852418,
       "tag": "0017_check_in_fairness",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797567422817,
+      "tag": "0018_clan_rosters",
+      "breakpoints": true
     }
   ]
 }

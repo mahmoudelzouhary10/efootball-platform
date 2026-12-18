@@ -17,6 +17,10 @@ import {
   ManageEntryListResponse,
   NewRuleVersionInput,
   withdrawEntrySchema,
+  registerClanSchema,
+  RegisterClanInput,
+  rosterPlayerSchema,
+  lateAdditionSchema,
   RuleExceptionItem,
   RuleExceptionQueueResponse,
   RuleExceptionRequestInput,
@@ -33,6 +37,7 @@ import type { AuthContext } from '../identity/session.service';
 import { CompetitionService } from './competition.service';
 import { RuleExceptionService } from './rule-exception.service';
 import { EntryService } from './entry.service';
+import { ClanEntryService } from './clan-entry.service';
 
 /**
  * Competitions (P03-02). Public pages under /competitions; organizer and staff tools under
@@ -45,6 +50,7 @@ export class CompetitionController {
     private readonly competitions: CompetitionService,
     private readonly exceptions: RuleExceptionService,
     private readonly entries: EntryService,
+    private readonly clanEntries: ClanEntryService,
   ) {}
 
   /** Public listing: published, publicly listed competitions. */
@@ -348,5 +354,115 @@ export class CompetitionController {
     @Body(new ZodPipe(entryDecisionSchema)) body: { reason: string },
   ): Promise<ManageEntryItem> {
     return this.entries.confirmAttendance(auth, slug, id, body.reason);
+  }
+
+  // ── clan entries and rosters (P03-05) ──────────────────────────────────────
+
+  @Post('competitions/:slug/clan-entries')
+  @HttpCode(201)
+  registerClan(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Body(new ZodPipe(registerClanSchema)) body: RegisterClanInput,
+  ): Promise<ManageEntryItem> {
+    return this.clanEntries.register(auth, slug, body);
+  }
+
+  @Post('competitions/:slug/clan-entries/:id/roster')
+  @HttpCode(200)
+  addRosterMember(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(rosterPlayerSchema)) body: { username: string },
+  ): Promise<ManageEntryItem> {
+    return this.clanEntries.addMember(auth, slug, id, body.username);
+  }
+
+  @Post('competitions/:slug/clan-entries/:id/roster/remove')
+  @HttpCode(200)
+  removeRosterMember(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(rosterPlayerSchema)) body: { username: string },
+  ): Promise<ManageEntryItem> {
+    return this.clanEntries.removeMember(auth, slug, id, body.username);
+  }
+
+  @Post('competitions/:slug/clan-entries/:id/withdraw')
+  @HttpCode(200)
+  withdrawClan(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(withdrawEntrySchema)) body: { reason?: string },
+  ): Promise<ManageEntryItem> {
+    return this.clanEntries.withdraw(auth, slug, id, body.reason);
+  }
+
+  @Post('competitions/:slug/clan-entries/:id/captain')
+  @HttpCode(200)
+  appointCaptain(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(rosterPlayerSchema)) body: { username: string },
+  ): Promise<ManageEntryItem> {
+    return this.clanEntries.appointCaptain(auth, slug, id, body.username);
+  }
+
+  @Post('competitions/:slug/clan-entries/:id/captain/revoke')
+  @HttpCode(200)
+  revokeCaptain(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ManageEntryItem> {
+    return this.clanEntries.removeCaptain(auth, slug, id);
+  }
+
+  @Post('competitions/:slug/clan-entries/:id/check-in')
+  @HttpCode(200)
+  clanCheckIn(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ManageEntryItem> {
+    return this.clanEntries.checkIn(auth, slug, id);
+  }
+
+  @Post('competitions/:slug/lock-rosters')
+  @HttpCode(200)
+  lockRosters(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Body(new ZodPipe(competitionTransitionSchema)) body: { version: number },
+  ): Promise<CompetitionManageResponse> {
+    return this.clanEntries.lockRostersAction(auth, slug, body.version);
+  }
+
+  /** Visible, audited late addition after the lock, within the published limit. */
+  @Post('competitions/:slug/clan-entries/:id/late-addition')
+  @HttpCode(200)
+  lateAddition(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(lateAdditionSchema)) body: { username: string; reason: string },
+  ): Promise<ManageEntryItem> {
+    return this.clanEntries.lateAddition(auth, slug, id, body.username, body.reason);
+  }
+
+  /** Staff withdraw an entry whose roster stayed below the minimum, before the draw. */
+  @Post('competitions/:slug/clan-entries/:id/staff-withdraw')
+  @HttpCode(200)
+  staffWithdrawClan(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(entryDecisionSchema)) body: { reason: string },
+  ): Promise<ManageEntryItem> {
+    return this.clanEntries.staffWithdraw(auth, slug, id, body.reason);
   }
 }

@@ -11,5 +11,6 @@ import { ClansController } from './clans.controller';
   imports: [PlayersModule, MediaModule],
   controllers: [ClansController, AdminClansController],
   providers: [ClanQueries, ClanApplicationsService, ClanMembershipService],
+  exports: [ClanMembershipService],
 })
 export class ClansModule {}

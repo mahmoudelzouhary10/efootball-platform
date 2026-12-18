@@ -189,3 +189,8 @@ export interface MediaResponse {
   width: number;
   height: number;
 }
+
+/** Optional reason for a kick. Required when the player is on a locked competition roster (O-9). */
+export const kickMemberSchema = z.strictObject({
+  reason: z.string().trim().min(10).max(500).optional(),
+});

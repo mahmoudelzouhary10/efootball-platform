@@ -14,7 +14,7 @@ import {
   newRuleVersionSchema,
   UpdateCompetitionInput,
 } from '@efp/contracts';
-import { and, asc, desc, eq, inArray, isNotNull, isNull, notInArray, or } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, notInArray, or, sql } from 'drizzle-orm';
 import { Clock } from '../../common/clock';
 import { AppError } from '../../common/errors/app-error';
 import { DB, Database, DbExecutor, Tx, uniqueViolationConstraint } from '../../db/db.module';
@@ -703,7 +703,7 @@ export class CompetitionService {
         );
       }
       // Conflict of interest, the other direction of registration's check: an entrant cannot
-      // become staff of the same competition (roster members join this check in P03-05).
+      // become staff of the same competition (and roster members and clan officials).
       const [entrant] = await tx
         .select({ id: entries.id })
         .from(entries)
@@ -715,7 +715,25 @@ export class CompetitionService {
             inArray(entries.status, ['pending', 'confirmed', 'waitlisted']),
           ),
         );
-      if (entrant) {
+      // Clan competitions: a roster member, or a leader or co-leader of an entered clan.
+      const [clanSide] = entrant
+        ? [entrant]
+        : await tx
+            .select({ id: entries.id })
+            .from(entries)
+            .where(
+              and(
+                eq(entries.competitionId, c.id),
+                inArray(entries.status, ['pending', 'confirmed', 'waitlisted']),
+                sql`(exists (select 1 from entry_roster_members m join player_profiles pp on pp.id = m.player_profile_id
+                       where m.entry_id = ${entries.id} and m.removed_at is null and pp.user_id = ${person.id})
+                  or exists (select 1 from clan_memberships cm join player_profiles pp on pp.id = cm.player_id
+                       where cm.clan_id = ${entries.clanId} and cm.left_at is null
+                         and cm.role in ('leader', 'co_leader') and pp.user_id = ${person.id}))`,
+              ),
+            )
+            .limit(1);
+      if (clanSide) {
         throw new AppError(
           409,
           ErrorCode.COMPETITION_STAFF_CONFLICT,

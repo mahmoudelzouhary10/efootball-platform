@@ -112,6 +112,12 @@ export const ErrorCode = {
   COMPETITION_FULL: 'COMPETITION_FULL',
   /** The registration or check-in window is not open. */
   REGISTRATION_CLOSED: 'REGISTRATION_CLOSED',
+  /** The player is already on a roster in this competition (O-9: also after leaving it). */
+  PLAYER_ALREADY_ON_ROSTER: 'PLAYER_ALREADY_ON_ROSTER',
+  /** The roster is locked; only an audited late addition by staff can change it. */
+  ROSTER_LOCKED: 'ROSTER_LOCKED',
+  /** Kicking a player from a locked competition roster needs a written reason (O-9). */
+  KICK_REASON_REQUIRED: 'KICK_REASON_REQUIRED',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
