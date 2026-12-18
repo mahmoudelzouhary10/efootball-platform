@@ -337,4 +337,16 @@ export class CompetitionController {
   ): Promise<CompetitionManageResponse> {
     return this.entries.closeCheckIn(auth, slug, body.version);
   }
+
+  /** Recovery: attendance for an entry that never had a check-in opportunity (with a reason). */
+  @Post('competitions/:slug/entries/:id/confirm-attendance')
+  @HttpCode(200)
+  confirmAttendance(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(entryDecisionSchema)) body: { reason: string },
+  ): Promise<ManageEntryItem> {
+    return this.entries.confirmAttendance(auth, slug, id, body.reason);
+  }
 }

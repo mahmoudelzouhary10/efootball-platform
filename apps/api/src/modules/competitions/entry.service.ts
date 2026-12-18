@@ -226,11 +226,17 @@ export class EntryService {
       if (problem) throw problem.error;
       const rules = await this.competitionsSvc.currentRules(c, tx);
       const now = this.clock.now();
+      // Approved during check-in: the chance to check in starts now (never in an expired window).
+      const checkInFrom =
+        c.status === 'entry_check_in' && c.entryCheckInClosesAt && now < c.entryCheckInClosesAt
+          ? { checkInAvailableAt: now }
+          : {};
       if (c.confirmedCount < (await this.effectiveCapacity(tx, c))) {
         await tx
           .update(entries)
           .set({
             status: 'confirmed',
+            ...checkInFrom,
             decidedBy: auth.userId,
             decidedAt: now,
             version: entry.version + 1,
@@ -247,6 +253,7 @@ export class EntryService {
           .update(entries)
           .set({
             status: 'waitlisted',
+            ...checkInFrom,
             waitlistSeq: await this.nextSeq(tx, c.id),
             decidedBy: auth.userId,
             decidedAt: now,
@@ -343,6 +350,25 @@ export class EntryService {
           'Check-in opens at the published time',
         );
       }
+      if (!c.entryCheckInClosesAt || now >= c.entryCheckInClosesAt) {
+        // An expired window would withdraw players who never had a chance to check in.
+        throw new AppError(
+          409,
+          ErrorCode.COMPETITION_STATE,
+          'The published check-in window has already passed; it cannot be opened',
+        );
+      }
+      // Everyone holding a place or waiting can check in from now on.
+      await tx
+        .update(entries)
+        .set({ checkInAvailableAt: now })
+        .where(
+          and(
+            eq(entries.competitionId, c.id),
+            inArray(entries.status, ['confirmed', 'waitlisted']),
+            isNull(entries.checkInAvailableAt),
+          ),
+        );
       await tx
         .update(competitions)
         .set({ status: 'entry_check_in', version: c.version + 1, updatedAt: now })
@@ -371,7 +397,7 @@ export class EntryService {
           'Check-in closes at the published time',
         );
       }
-      const missing = await tx
+      const unchecked = await tx
         .select()
         .from(entries)
         .where(
@@ -382,6 +408,13 @@ export class EntryService {
           ),
         )
         .for('update');
+      // Only entries that actually had a chance to check in are withdrawn. The others keep their
+      // place; staff record their attendance (or they withdraw) before the draw.
+      const closesAt = c.entryCheckInClosesAt;
+      const missing = unchecked.filter(
+        (e) => e.checkInAvailableAt !== null && e.checkInAvailableAt < closesAt,
+      );
+      const notOffered = unchecked.filter((e) => !missing.includes(e)).map((e) => e.id);
       for (const e of missing) {
         await tx
           .update(entries)
@@ -407,11 +440,63 @@ export class EntryService {
       await this.record(tx, auth.userId, c, 'competition.check_in_closed', {
         actor,
         withdrawnForNoCheckIn: missing.length,
+        keptWithoutCheckInOpportunity: notOffered,
         promoted,
       });
       return c.id;
     });
     return this.competitionsSvc.manageViewById(auth, id);
+  }
+
+  /**
+   * Recovery for an entry that never had a check-in opportunity (approved after the window, for
+   * example): staff record its attendance with a reason, before the draw. Not for entries that
+   * had the chance; for them the published rule (withdrawal at close) applies.
+   */
+  async confirmAttendance(
+    auth: AuthContext,
+    slug: string,
+    entryId: string,
+    reason: string,
+  ): Promise<ManageEntryItem> {
+    await this.db.transaction(async (tx) => {
+      const { c, actor } = await this.competitionsSvc.lockForChange(auth, slug, tx, [...MANAGERS]);
+      this.competitionsSvc.expectStatus(c, ['entry_check_in', 'seeding']);
+      const entry = await this.lockEntry(tx, c.id, entryId);
+      if (entry.status !== 'confirmed' || entry.checkedInAt) {
+        throw new AppError(
+          409,
+          ErrorCode.COMPETITION_STATE,
+          'Only a confirmed entry without a check-in',
+        );
+      }
+      const hadChance =
+        entry.checkInAvailableAt !== null &&
+        c.entryCheckInClosesAt !== null &&
+        entry.checkInAvailableAt < c.entryCheckInClosesAt;
+      if (hadChance) {
+        throw new AppError(
+          409,
+          ErrorCode.COMPETITION_STATE,
+          'This entry had the chance to check in; the published check-in rule applies',
+        );
+      }
+      await tx
+        .update(entries)
+        .set({
+          checkedInAt: this.clock.now(),
+          checkInConfirmedBy: auth.userId,
+          checkInNote: reason,
+          version: entry.version + 1,
+        })
+        .where(eq(entries.id, entry.id));
+      await this.record(tx, auth.userId, c, 'competition.entry_attendance_confirmed', {
+        actor,
+        entryId: entry.id,
+        reason,
+      });
+    });
+    return this.manageItem(entryId);
   }
 
   // ── lists ──────────────────────────────────────────────────────────────────

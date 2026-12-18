@@ -243,8 +243,32 @@ export class CompetitionService {
         'competition_moderator',
         'admin',
       ]);
-      this.expectStatus(c, ['draft', 'published']);
+      this.expectStatus(c, ['draft', 'published', 'registration_closed']);
       this.expectVersion(c, input.version);
+      if (c.status === 'registration_closed') {
+        // Recovery for a check-in window that passed before check-in opened: only the window may
+        // change, and only to a future one (P03-04 check-in fairness).
+        const other = Object.keys(input).filter(
+          (k) => !['version', 'entryCheckInOpensAt', 'entryCheckInClosesAt'].includes(k),
+        );
+        if (other.length || !input.entryCheckInOpensAt || !input.entryCheckInClosesAt) {
+          throw new AppError(
+            409,
+            ErrorCode.COMPETITION_STATE,
+            'After registration closes only a new check-in window can be published',
+          );
+        }
+        if (new Date(input.entryCheckInOpensAt) < this.clock.now()) {
+          throw new AppError(
+            422,
+            ErrorCode.COMPETITION_INVALID,
+            'The new check-in window must be in the future',
+            {
+              entryCheckInOpensAt: ['must be in the future'],
+            },
+          );
+        }
+      }
       const visibility = input.visibility ?? c.visibility;
       this.checkTierRights(organizer, c.isOfficial, c.isRated, visibility);
       const opensAt = input.registrationOpensAt

@@ -502,3 +502,160 @@ describe('rule changes and entries', () => {
     expect((await get(`/competitions/${SLUG}`)).body.capacity).toBe(6);
   });
 });
+
+describe('regressions: check-in fairness and late registrations during rule changes', () => {
+  async function checkInCompetition(over: Record<string, unknown> = {}) {
+    const org = await organizer();
+    const now = h.clock.now().getTime();
+    const c = await openCompetition(org, {
+      rules: rules({ capacity: 4, entryCheckIn: true, ...over }),
+      registrationClosesAt: new Date(now + 5 * DAY).toISOString(),
+      entryCheckInOpensAt: new Date(now + 6 * DAY).toISOString(),
+      entryCheckInClosesAt: new Date(now + 7 * DAY).toISOString(),
+    });
+    return { org, c, now };
+  }
+
+  it('an expired check-in window cannot be opened; a new future window can be published', async () => {
+    const { org, now } = await checkInCompetition();
+    const p = await player(h, 'exp_a');
+    await register(p);
+    h.clock.advance(4 * DAY);
+    await post(org, `/competitions/${SLUG}/close-registration`, { version: await version(org) });
+    h.clock.advance(3 * DAY); // past the whole published window
+    const late = await post(org, `/competitions/${SLUG}/check-in/open`, {
+      version: await version(org),
+    });
+    expect(late.status).toBe(409);
+    expect(late.body.detail).toMatch(/already passed/);
+    expect((await statusOf('exp_a'))!.status).toBe('confirmed');
+    const fresh = await h.http
+      .patch(`${API}/competitions/${SLUG}`)
+      .set('Cookie', org.cookie)
+      .send({
+        version: await version(org),
+        entryCheckInOpensAt: new Date(now + 9 * DAY).toISOString(),
+        entryCheckInClosesAt: new Date(now + 11 * DAY).toISOString(),
+      });
+    expect(fresh.status, JSON.stringify(fresh.body)).toBe(200);
+    const noRename = await h.http
+      .patch(`${API}/competitions/${SLUG}`)
+      .set('Cookie', org.cookie)
+      .send({ version: fresh.body.version, name: 'Another name' });
+    expect(noRename.body.code).toBe('COMPETITION_STATE');
+    h.clock.advance(DAY);
+    expect(
+      (await post(org, `/competitions/${SLUG}/check-in/open`, { version: fresh.body.version }))
+        .status,
+    ).toBe(200);
+  });
+
+  it('an entry that never had a check-in opportunity keeps its place; staff record attendance with a reason', async () => {
+    const { org } = await checkInCompetition({
+      registration: { approval: 'manual', waitingList: true },
+    });
+    const a = await player(h, 'fair_a');
+    const b = await player(h, 'fair_b');
+    const aId = (await register(a)).body.id;
+    const bId = (await register(b)).body.id;
+    await post(org, `/competitions/${SLUG}/entries/${aId}/approve`);
+    h.clock.advance(4 * DAY);
+    await post(org, `/competitions/${SLUG}/close-registration`, { version: await version(org) });
+    h.clock.advance(DAY);
+    await post(org, `/competitions/${SLUG}/check-in/open`, { version: await version(org) });
+    h.clock.advance(DAY); // the window has closed
+    // fair_b is approved only now: it never had the chance to check in.
+    expect((await post(org, `/competitions/${SLUG}/entries/${bId}/approve`)).body.status).toBe(
+      'confirmed',
+    );
+    const closed = await post(org, `/competitions/${SLUG}/check-in/close`, {
+      version: await version(org),
+    });
+    expect(closed.status, JSON.stringify(closed.body)).toBe(200);
+    expect((await statusOf('fair_a'))!.status).toBe('withdrawn'); // had the chance, did not check in
+    expect((await statusOf('fair_b'))!.status).toBe('confirmed'); // never had it: kept
+    const [log] = await h.db
+      .select({ metadata: auditLogs.metadata })
+      .from(auditLogs)
+      .where(eq(auditLogs.action, 'competition.check_in_closed'));
+    expect(
+      (log!.metadata as { keptWithoutCheckInOpportunity: string[] }).keptWithoutCheckInOpportunity,
+    ).toEqual([bId]);
+    const recorded = await post(org, `/competitions/${SLUG}/entries/${bId}/confirm-attendance`, {
+      reason: 'Approved after the window closed',
+    });
+    expect(recorded.status, JSON.stringify(recorded.body)).toBe(200);
+    expect(recorded.body.checkedInAt).not.toBeNull();
+    const [row] = await h.db.select().from(entries).where(eq(entries.id, bId));
+    expect(row).toMatchObject({ checkInNote: 'Approved after the window closed' });
+    expect(row!.checkInConfirmedBy).not.toBeNull();
+  });
+
+  it('attendance cannot be recorded for an entry that had the chance', async () => {
+    const { org } = await checkInCompetition();
+    const p = await player(h, 'had_chance');
+    const id = (await register(p)).body.id;
+    h.clock.advance(4 * DAY);
+    await post(org, `/competitions/${SLUG}/close-registration`, { version: await version(org) });
+    h.clock.advance(DAY);
+    await post(org, `/competitions/${SLUG}/check-in/open`, { version: await version(org) });
+    const res = await post(org, `/competitions/${SLUG}/entries/${id}/confirm-attendance`, {
+      reason: 'Asked us to check them in',
+    });
+    expect(res.status).toBe(409);
+    expect(res.body.detail).toMatch(/had the chance/);
+  });
+
+  it('a player who registers after approval but before the change applies is notified first, once', async () => {
+    const org = await organizer();
+    await openCompetition(org, { rules: rules({ capacity: 4 }) });
+    await register(await player(h, 'early_one'));
+    expect(
+      (
+        await post(org, `/competitions/${SLUG}/rule-exceptions`, {
+          baseVersionNo: 1,
+          rules: rules({ capacity: 6 }),
+          changelog: 'Two more places',
+          reason: 'Venue capacity changed this week',
+          affectedRounds: 'The first round is resized',
+          affectedParticipants: 'Everyone registered',
+        })
+      ).status,
+    ).toBe(201);
+    const reviewer = await moderator(h);
+    // The account exists already (creating one runs the job queue in tests).
+    await h.redis.flushdb();
+    const late = await player(h, 'late_one');
+    const id = (await h.db.execute<{ id: string }>(sql`SELECT id FROM rule_exceptions`)).rows[0]!
+      .id;
+    expect(
+      (
+        await post(reviewer, `/admin/rule-exceptions/${id}/approve`, {
+          reason: 'More stations confirmed',
+        })
+      ).body.notices.queued,
+    ).toBe(2);
+    // Registers while the approved change is waiting for its notices.
+    expect((await register(late)).status).toBe(201);
+    await h.drainJobs();
+    const to = h.mailer.sent
+      .filter((m) => m.subject === 'Cairo Open: the rules are changing')
+      .map((m) => m.to)
+      .sort();
+    expect(to, JSON.stringify(to)).toEqual([
+      'early_one@example.com',
+      'late_one@example.com',
+      'org_main@example.com',
+    ]);
+    expect((await get(`/competitions/${SLUG}`)).body.capacity).toBe(6);
+    const notices = await h.db.execute<{ n: string }>(
+      sql`SELECT count(*)::text AS n FROM rule_exception_notices`,
+    );
+    expect(notices.rows[0]!.n).toBe('3');
+    const [log] = await h.db
+      .select()
+      .from(auditLogs)
+      .where(eq(auditLogs.action, 'competition.rule_notices_reconciled'));
+    expect(log!.metadata).toMatchObject({ added: 1 });
+  });
+});

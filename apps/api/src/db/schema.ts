@@ -1336,6 +1336,16 @@ export const entries = pgTable(
     withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
     withdrawReason: text('withdraw_reason'),
     checkedInAt: timestamp('checked_in_at', { withTimezone: true }),
+    /**
+     * When this entry could first check in (check-in open and the entry confirmed or waiting).
+     * Null while it never had that chance: such an entry is never withdrawn for missing check-in.
+     */
+    checkInAvailableAt: timestamp('check_in_available_at', { withTimezone: true }),
+    /** Staff recorded attendance for an entry that had no check-in opportunity (with a reason). */
+    checkInConfirmedBy: uuid('check_in_confirmed_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    checkInNote: text('check_in_note'),
     version: integer('version').notNull().default(1),
   },
   (t) => [
