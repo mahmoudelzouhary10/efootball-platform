@@ -38,6 +38,7 @@ import {
   workloadKey,
 } from './competition-rules';
 import { CompetitionService } from './competition.service';
+import { EntryService } from './entry.service';
 import { listRuleExceptions } from './rule-exception.queries';
 
 type RequestParsed = ReturnType<typeof ruleExceptionRequestSchema.parse>;
@@ -62,6 +63,7 @@ export class RuleExceptionService implements OnModuleInit {
     private readonly audit: AuditService,
     private readonly jobs: JobsService,
     private readonly competitionsSvc: CompetitionService,
+    private readonly entriesSvc: EntryService,
     private readonly mailer: Mailer,
     @Inject(APP_CONFIG) private readonly cfg: AppConfig,
   ) {}
@@ -116,6 +118,9 @@ export class RuleExceptionService implements OnModuleInit {
         c.registrationOpensAt,
         c.registrationClosesAt,
         c.rosterLockAt,
+        c.entryCheckInOpensAt,
+        c.entryCheckInClosesAt,
+        c.confirmedCount,
       );
       const changedFields = changedCriticalFields(previous, rules);
       if (changedFields.length === 0) {
@@ -207,6 +212,8 @@ export class RuleExceptionService implements OnModuleInit {
         .update(ruleExceptions)
         .set({ status: 'withdrawn' })
         .where(eq(ruleExceptions.id, e.id));
+      // A lower proposed capacity no longer holds places back.
+      await this.entriesSvc.fillFromWaitlist(tx, c.id, auth.userId);
       await this.audit.record(
         {
           actorUserId: auth.userId,
@@ -280,6 +287,7 @@ export class RuleExceptionService implements OnModuleInit {
             decisionReason: reason,
           })
           .where(eq(ruleExceptions.id, e.id));
+        await this.entriesSvc.fillFromWaitlist(tx, c!.id, auth.userId);
         await this.notify(
           tx,
           [c!.organizerUserId, e.requestedBy],
@@ -329,6 +337,9 @@ export class RuleExceptionService implements OnModuleInit {
         c!.registrationOpensAt,
         c!.registrationClosesAt,
         c!.rosterLockAt,
+        c!.entryCheckInOpensAt,
+        c!.entryCheckInClosesAt,
+        c!.confirmedCount,
       );
       const previous = await this.competitionsSvc.currentRules(c!, tx);
       let capacityApproved = false;
@@ -364,18 +375,7 @@ export class RuleExceptionService implements OnModuleInit {
         .where(eq(ruleExceptions.id, e.id));
       // One tracked notice per recipient. The new version takes effect only once every notice is
       // accepted by the mail provider (or waived with a reason): see `apply`.
-      const recipients = await this.activeRecipients(tx, [
-        c!.organizerUserId,
-        e.requestedBy,
-        ...staff.map((s) => s.userId),
-      ]);
-      for (const userId of recipients) {
-        const [n] = await tx
-          .insert(ruleExceptionNotices)
-          .values({ exceptionId: e.id, userId, createdAt: now })
-          .returning({ id: ruleExceptionNotices.id });
-        await this.jobs.enqueue(Jobs.ruleNoticeSend, { noticeId: n!.id }, { tx });
-      }
+      const recipients = await this.queueMissingNotices(tx, e.id, c!, e.requestedBy, now);
       await this.jobs.enqueue(Jobs.ruleExceptionApply, { exceptionId: e.id }, { tx });
       await this.audit.record(
         {
@@ -389,7 +389,7 @@ export class RuleExceptionService implements OnModuleInit {
             toVersion: e.toVersion,
             changedFields: e.changedFields,
             capacityApproved,
-            notices: recipients.length,
+            notices: recipients,
             reason,
           },
         },
@@ -409,6 +409,28 @@ export class RuleExceptionService implements OnModuleInit {
     return this.db.transaction(async (tx) => {
       const e = await this.lockException(exceptionId, tx);
       if (e.status !== 'approved' || e.appliedAt) return 'nothing_to_do';
+      // The competition lock serializes this with registrations and staff changes.
+      const [c] = await tx
+        .select()
+        .from(competitions)
+        .where(eq(competitions.id, e.competitionId))
+        .for('update');
+      // Reconcile: anyone who became affected since the approval (a late registration, a new
+      // staff member) gets a tracked notice too, and the change waits for it.
+      const added = await this.queueMissingNotices(tx, e.id, c!, e.requestedBy, this.clock.now());
+      if (added > 0) {
+        await this.audit.record(
+          {
+            actorUserId: null,
+            action: 'competition.rule_notices_reconciled',
+            targetType: 'competition',
+            targetId: c!.id,
+            metadata: { exceptionId: e.id, added },
+          },
+          tx,
+        );
+        return 'waiting_for_notices';
+      }
       const notices = await tx
         .select({ status: ruleExceptionNotices.status })
         .from(ruleExceptionNotices)
@@ -416,11 +438,6 @@ export class RuleExceptionService implements OnModuleInit {
       if (notices.some((n) => n.status === 'queued' || n.status === 'failed')) {
         return 'waiting_for_notices';
       }
-      const [c] = await tx
-        .select()
-        .from(competitions)
-        .where(eq(competitions.id, e.competitionId))
-        .for('update');
       if (c!.currentRuleVersionNo !== e.fromVersion) {
         // Cannot happen while the exception is open (other versions are refused); fail loudly.
         throw new Error(
@@ -446,6 +463,7 @@ export class RuleExceptionService implements OnModuleInit {
         .set({
           currentRuleVersionNo: e.toVersion,
           capacity: rules.capacity,
+          waitlistEnabled: rules.registration.waitingList,
           ...(e.capacityApproved
             ? {
                 capacityReview: 'approved' as const,
@@ -459,6 +477,8 @@ export class RuleExceptionService implements OnModuleInit {
         })
         .where(eq(competitions.id, c!.id));
       await tx.update(ruleExceptions).set({ appliedAt: now }).where(eq(ruleExceptions.id, e.id));
+      // A larger capacity (or a waiting list switched on) may free places at once.
+      await this.entriesSvc.fillFromWaitlist(tx, c!.id, e.decidedBy);
       await this.audit.record(
         {
           actorUserId: e.decidedBy,
@@ -670,6 +690,39 @@ export class RuleExceptionService implements OnModuleInit {
     let applied = 0;
     for (const { id } of open) if ((await this.apply(id)) === 'applied') applied += 1;
     return applied;
+  }
+
+  /**
+   * Creates a tracked notice (and its send job) for every currently affected person who has none
+   * yet: organizer, requester, active staff and every player with an active entry. The unique key
+   * (exception, person) prevents duplicates. Returns how many were added.
+   */
+  private async queueMissingNotices(
+    tx: Tx,
+    exceptionId: string,
+    c: typeof competitions.$inferSelect,
+    requestedBy: string | null,
+    now: Date,
+  ): Promise<number> {
+    const staff = await this.competitionsSvc.activeStaff(c.id, tx);
+    const recipients = await this.activeRecipients(tx, [
+      c.organizerUserId,
+      requestedBy,
+      ...staff.map((s) => s.userId),
+      ...(await this.entriesSvc.activeEntrantUserIds(c.id, tx)),
+    ]);
+    let added = 0;
+    for (const userId of recipients) {
+      const [n] = await tx
+        .insert(ruleExceptionNotices)
+        .values({ exceptionId, userId, createdAt: now })
+        .onConflictDoNothing()
+        .returning({ id: ruleExceptionNotices.id });
+      if (!n) continue;
+      await this.jobs.enqueue(Jobs.ruleNoticeSend, { noticeId: n.id }, { tx });
+      added += 1;
+    }
+    return added;
   }
 
   /** Active accounts among the given users, deduplicated. */

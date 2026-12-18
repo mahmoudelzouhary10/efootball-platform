@@ -113,6 +113,20 @@
       "when": 1797561129801,
       "tag": "0015_rule_change_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797561528998,
+      "tag": "0016_entries",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797566852418,
+      "tag": "0017_check_in_fairness",
+      "breakpoints": true
     }
   ]
 }

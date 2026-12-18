@@ -106,6 +106,12 @@ export const ErrorCode = {
   COMPETITION_STAFF_CONFLICT: 'COMPETITION_STAFF_CONFLICT',
   /** A rule exception is already open (pending, or approved and not applied yet). */
   RULE_EXCEPTION_OPEN: 'RULE_EXCEPTION_OPEN',
+  /** The player already has an entry in this competition. */
+  ALREADY_REGISTERED: 'ALREADY_REGISTERED',
+  /** Every place is taken and the competition has no waiting list. */
+  COMPETITION_FULL: 'COMPETITION_FULL',
+  /** The registration or check-in window is not open. */
+  REGISTRATION_CLOSED: 'REGISTRATION_CLOSED',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

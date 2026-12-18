@@ -91,6 +91,15 @@ export const competitionRulesSchema = z.strictObject({
     postponement: z.enum(['not_allowed', 'within_round_window']),
   }),
   evidencePolicy: z.enum(['screenshot', 'recording', 'screenshot_or_recording']),
+  /** How entries are accepted, and whether a full competition keeps a waiting list (P03-04). */
+  registration: z
+    .strictObject({
+      approval: z.enum(['automatic', 'manual']),
+      waitingList: z.boolean(),
+    })
+    .default({ approval: 'automatic', waitingList: true }),
+  /** Competition-level check-in before the draw (not match check-in). */
+  entryCheckIn: z.boolean().default(false),
   // Non-critical: editable after the freeze with a new version and a changelog.
   description: z.string().trim().max(4000).default(''),
   prizeText: z.string().trim().max(1000).default(''),
@@ -137,6 +146,8 @@ export const createCompetitionSchema = z.strictObject({
   registrationOpensAt: isoInstant,
   registrationClosesAt: isoInstant,
   rosterLockAt: isoInstant.nullable().default(null),
+  entryCheckInOpensAt: isoInstant.nullable().default(null),
+  entryCheckInClosesAt: isoInstant.nullable().default(null),
   rules: competitionRulesSchema,
 });
 export type CreateCompetitionInput = z.input<typeof createCompetitionSchema>;
@@ -150,6 +161,8 @@ export const updateCompetitionSchema = z.strictObject({
   registrationOpensAt: isoInstant.optional(),
   registrationClosesAt: isoInstant.optional(),
   rosterLockAt: isoInstant.nullable().optional(),
+  entryCheckInOpensAt: isoInstant.nullable().optional(),
+  entryCheckInClosesAt: isoInstant.nullable().optional(),
 });
 export type UpdateCompetitionInput = z.infer<typeof updateCompetitionSchema>;
 
@@ -236,6 +249,47 @@ export interface RuleExceptionQueueResponse {
   items: RuleExceptionItem[];
 }
 
+// ── entries (P03-04) ──────────────────────────────────────────────────────────
+
+export const ENTRY_STATUSES = [
+  'pending',
+  'confirmed',
+  'waitlisted',
+  'withdrawn',
+  'rejected',
+  'disqualified',
+] as const;
+export type EntryStatus = (typeof ENTRY_STATUSES)[number];
+
+export const entryDecisionSchema = z.strictObject({ reason: reasonSchema });
+export const withdrawEntrySchema = z.strictObject({
+  reason: z.string().trim().min(3).max(300).optional(),
+});
+
+export interface EntryItem {
+  id: string;
+  status: EntryStatus;
+  /** 1-based place on the waiting list, while waitlisted. */
+  waitlistPosition: number | null;
+  player: { username: string; displayName: string; countryCode: string; gameIdVerified: boolean };
+  registeredAt: string;
+  checkedInAt: string | null;
+}
+
+export interface EntryListResponse {
+  confirmed: EntryItem[];
+  waitlisted: EntryItem[];
+}
+
+export interface ManageEntryItem extends EntryItem {
+  decisionReason: string | null;
+  withdrawReason: string | null;
+}
+
+export interface ManageEntryListResponse {
+  items: ManageEntryItem[];
+}
+
 // ── responses ─────────────────────────────────────────────────────────────────
 
 export interface CompetitionSummary {
@@ -254,6 +308,8 @@ export interface CompetitionSummary {
   registrationOpensAt: string;
   registrationClosesAt: string;
   rosterLockAt: string | null;
+  entryCheckInOpensAt: string | null;
+  entryCheckInClosesAt: string | null;
   organizer: { username: string; tier: OrganizerTier };
   publishedAt: string | null;
 }

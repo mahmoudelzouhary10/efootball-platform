@@ -23,6 +23,8 @@ import {
   competitions,
   competitionStaff,
   CompetitionStatusValue,
+  entries,
+  playerProfiles,
   organizerProfiles,
   ruleExceptions,
   users,
@@ -153,7 +155,19 @@ export class CompetitionService {
     const opensAt = new Date(input.registrationOpensAt);
     const closesAt = new Date(input.registrationClosesAt);
     const rosterLockAt = input.rosterLockAt ? new Date(input.rosterLockAt) : null;
-    validateSchedule(input.entryType, rules, opensAt, closesAt, rosterLockAt);
+    const checkInOpensAt = input.entryCheckInOpensAt ? new Date(input.entryCheckInOpensAt) : null;
+    const checkInClosesAt = input.entryCheckInClosesAt
+      ? new Date(input.entryCheckInClosesAt)
+      : null;
+    validateSchedule(
+      input.entryType,
+      rules,
+      opensAt,
+      closesAt,
+      rosterLockAt,
+      checkInOpensAt,
+      checkInClosesAt,
+    );
 
     const now = this.clock.now();
     try {
@@ -178,6 +192,9 @@ export class CompetitionService {
             registrationOpensAt: opensAt,
             registrationClosesAt: closesAt,
             rosterLockAt,
+            entryCheckInOpensAt: checkInOpensAt,
+            entryCheckInClosesAt: checkInClosesAt,
+            waitlistEnabled: rules.registration.waitingList,
             createdAt: now,
             updatedAt: now,
           })
@@ -226,8 +243,32 @@ export class CompetitionService {
         'competition_moderator',
         'admin',
       ]);
-      this.expectStatus(c, ['draft', 'published']);
+      this.expectStatus(c, ['draft', 'published', 'registration_closed']);
       this.expectVersion(c, input.version);
+      if (c.status === 'registration_closed') {
+        // Recovery for a check-in window that passed before check-in opened: only the window may
+        // change, and only to a future one (P03-04 check-in fairness).
+        const other = Object.keys(input).filter(
+          (k) => !['version', 'entryCheckInOpensAt', 'entryCheckInClosesAt'].includes(k),
+        );
+        if (other.length || !input.entryCheckInOpensAt || !input.entryCheckInClosesAt) {
+          throw new AppError(
+            409,
+            ErrorCode.COMPETITION_STATE,
+            'After registration closes only a new check-in window can be published',
+          );
+        }
+        if (new Date(input.entryCheckInOpensAt) < this.clock.now()) {
+          throw new AppError(
+            422,
+            ErrorCode.COMPETITION_INVALID,
+            'The new check-in window must be in the future',
+            {
+              entryCheckInOpensAt: ['must be in the future'],
+            },
+          );
+        }
+      }
       const visibility = input.visibility ?? c.visibility;
       this.checkTierRights(organizer, c.isOfficial, c.isRated, visibility);
       const opensAt = input.registrationOpensAt
@@ -242,8 +283,20 @@ export class CompetitionService {
           : input.rosterLockAt === null
             ? null
             : new Date(input.rosterLockAt);
+      const pick = (v: string | null | undefined, current: Date | null) =>
+        v === undefined ? current : v === null ? null : new Date(v);
+      const checkInOpensAt = pick(input.entryCheckInOpensAt, c.entryCheckInOpensAt);
+      const checkInClosesAt = pick(input.entryCheckInClosesAt, c.entryCheckInClosesAt);
       const rules = await this.currentRules(c, tx);
-      validateSchedule(c.entryType, rules, opensAt, closesAt, rosterLockAt);
+      validateSchedule(
+        c.entryType,
+        rules,
+        opensAt,
+        closesAt,
+        rosterLockAt,
+        checkInOpensAt,
+        checkInClosesAt,
+      );
       if (c.status === 'published') this.expectFuture(opensAt);
       const now = this.clock.now();
       await tx
@@ -255,6 +308,8 @@ export class CompetitionService {
           registrationOpensAt: opensAt,
           registrationClosesAt: closesAt,
           rosterLockAt,
+          entryCheckInOpensAt: checkInOpensAt,
+          entryCheckInClosesAt: checkInClosesAt,
           version: c.version + 1,
           updatedAt: now,
         })
@@ -304,6 +359,9 @@ export class CompetitionService {
         c.registrationOpensAt,
         c.registrationClosesAt,
         c.rosterLockAt,
+        c.entryCheckInOpensAt,
+        c.entryCheckInClosesAt,
+        c.confirmedCount,
       );
       const critical = criticalHash(rules) !== criticalHash(previous);
       if (critical && c.rulesFrozenAt) {
@@ -336,6 +394,7 @@ export class CompetitionService {
         .set({
           currentRuleVersionNo: versionNo,
           capacity: rules.capacity,
+          waitlistEnabled: rules.registration.waitingList,
           capacityReview,
           ...(capacityReview === 'pending'
             ? {
@@ -389,6 +448,9 @@ export class CompetitionService {
         c.registrationOpensAt,
         c.registrationClosesAt,
         c.rosterLockAt,
+        c.entryCheckInOpensAt,
+        c.entryCheckInClosesAt,
+        c.confirmedCount,
       );
       this.expectFuture(c.registrationOpensAt);
       if (c.capacityReview === 'pending') {
@@ -640,7 +702,26 @@ export class CompetitionService {
           'The organizer cannot also be competition staff',
         );
       }
-      // Entrants and roster members are refused here too once entries exist (P03-04, P03-05).
+      // Conflict of interest, the other direction of registration's check: an entrant cannot
+      // become staff of the same competition (roster members join this check in P03-05).
+      const [entrant] = await tx
+        .select({ id: entries.id })
+        .from(entries)
+        .innerJoin(playerProfiles, eq(playerProfiles.id, entries.playerProfileId))
+        .where(
+          and(
+            eq(entries.competitionId, c.id),
+            eq(playerProfiles.userId, person.id),
+            inArray(entries.status, ['pending', 'confirmed', 'waitlisted']),
+          ),
+        );
+      if (entrant) {
+        throw new AppError(
+          409,
+          ErrorCode.COMPETITION_STAFF_CONFLICT,
+          'This person is registered in the competition and cannot also be its staff',
+        );
+      }
       const now = this.clock.now();
       try {
         const [row] = await tx
@@ -857,7 +938,8 @@ export class CompetitionService {
 
   // ── helpers ────────────────────────────────────────────────────────────────
 
-  private expectStatus(c: Competition, allowed: CompetitionStatusValue[]): void {
+  /** Module-internal (used by EntryService). */
+  expectStatus(c: Competition, allowed: CompetitionStatusValue[]): void {
     if (!allowed.includes(c.status)) {
       throw new AppError(
         409,
@@ -902,7 +984,8 @@ export class CompetitionService {
     }
   }
 
-  private async lockRow(slug: string, tx: Tx): Promise<Competition> {
+  /** Module-internal (used by EntryService). */
+  async lockRow(slug: string, tx: Tx): Promise<Competition> {
     const [c] = await tx
       .select()
       .from(competitions)
@@ -998,6 +1081,8 @@ export class CompetitionService {
       registrationOpensAt: c.registrationOpensAt.toISOString(),
       registrationClosesAt: c.registrationClosesAt.toISOString(),
       rosterLockAt: c.rosterLockAt?.toISOString() ?? null,
+      entryCheckInOpensAt: c.entryCheckInOpensAt?.toISOString() ?? null,
+      entryCheckInClosesAt: c.entryCheckInClosesAt?.toISOString() ?? null,
       organizer: { username: organizer, tier },
       publishedAt: c.publishedAt?.toISOString() ?? null,
     };

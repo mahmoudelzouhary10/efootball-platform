@@ -1305,6 +1305,81 @@ export const ruleExceptionNotices = pgTable(
   ],
 );
 
+/**
+ * Entries (P03-04; plan §1.1, §2.2). An entry is a player now, a clan from P03-05. The confirmed
+ * count on the competition is maintained by a trigger from these rows, so the CHECK
+ * `confirmed_count <= capacity` is the database's last word on capacity.
+ */
+export const entries = pgTable(
+  'entries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    competitionId: uuid('competition_id')
+      .notNull()
+      .references(() => competitions.id, { onDelete: 'cascade' }),
+    entrantType: text('entrant_type').$type<'individual' | 'clan'>().notNull(),
+    playerProfileId: uuid('player_profile_id').references(() => playerProfiles.id, {
+      onDelete: 'restrict',
+    }),
+    clanId: uuid('clan_id').references(() => clans.id, { onDelete: 'restrict' }),
+    status: text('status')
+      .$type<'pending' | 'confirmed' | 'waitlisted' | 'withdrawn' | 'rejected' | 'disqualified'>()
+      .notNull(),
+    /** Arrival order on the waiting list; set once, never reused. */
+    waitlistSeq: integer('waitlist_seq'),
+    registeredBy: uuid('registered_by').references(() => users.id, { onDelete: 'set null' }),
+    registeredAt: timestamp('registered_at', { withTimezone: true }).notNull(),
+    decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'set null' }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionReason: text('decision_reason'),
+    withdrawnBy: uuid('withdrawn_by').references(() => users.id, { onDelete: 'set null' }),
+    withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
+    withdrawReason: text('withdraw_reason'),
+    checkedInAt: timestamp('checked_in_at', { withTimezone: true }),
+    /**
+     * When this entry could first check in (check-in open and the entry confirmed or waiting).
+     * Null while it never had that chance: such an entry is never withdrawn for missing check-in.
+     */
+    checkInAvailableAt: timestamp('check_in_available_at', { withTimezone: true }),
+    /** Staff recorded attendance for an entry that had no check-in opportunity (with a reason). */
+    checkInConfirmedBy: uuid('check_in_confirmed_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    checkInNote: text('check_in_note'),
+    version: integer('version').notNull().default(1),
+  },
+  (t) => [
+    check(
+      'ck_entry_status',
+      sql`${t.status} IN ('pending', 'confirmed', 'waitlisted', 'withdrawn', 'rejected', 'disqualified')`,
+    ),
+    check('ck_entry_type', sql`${t.entrantType} IN ('individual', 'clan')`),
+    check(
+      'ck_entry_entrant',
+      sql`(${t.entrantType} = 'individual' AND ${t.playerProfileId} IS NOT NULL AND ${t.clanId} IS NULL) OR (${t.entrantType} = 'clan' AND ${t.clanId} IS NOT NULL AND ${t.playerProfileId} IS NULL)`,
+    ),
+    check('ck_entry_waitlist', sql`${t.status} <> 'waitlisted' OR ${t.waitlistSeq} IS NOT NULL`),
+    check(
+      'ck_entry_withdrawn',
+      sql`(${t.status} = 'withdrawn') = (${t.withdrawnAt} IS NOT NULL AND ${t.withdrawReason} IS NOT NULL)`,
+    ),
+    check(
+      'ck_entry_rejected',
+      sql`${t.status} NOT IN ('rejected', 'disqualified') OR ${t.decisionReason} IS NOT NULL`,
+    ),
+    check('ck_entry_version', sql`${t.version} >= 1`),
+    // One active entry per player and per clan in a competition (plan §1.2).
+    uniqueIndex('uq_entry_player_active')
+      .on(t.competitionId, t.playerProfileId)
+      .where(sql`${t.status} IN ('pending', 'confirmed', 'waitlisted')`),
+    uniqueIndex('uq_entry_clan_active')
+      .on(t.competitionId, t.clanId)
+      .where(sql`${t.status} IN ('pending', 'confirmed', 'waitlisted')`),
+    uniqueIndex('uq_entry_waitlist_seq').on(t.competitionId, t.waitlistSeq),
+    index('ix_entry_competition').on(t.competitionId, t.status),
+  ],
+);
+
 /** Competition-scoped staff (plan §1.1, matrix §5). The organizer is implicit, never a row here. */
 export const competitionStaff = pgTable(
   'competition_staff',
