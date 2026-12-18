@@ -39,7 +39,23 @@ export type EmailJob =
   /** Link that confirms the account's email for a two-step reset request (token made at send). */
   | { kind: 'mfa_reset_confirm'; userId: string }
   /** The reset was approved: when it happens, and a link to cancel it until then. */
-  | { kind: 'mfa_reset_cancel_link'; userId: string; executesAt: string };
+  | { kind: 'mfa_reset_cancel_link'; userId: string; executesAt: string }
+  /** Competition notices (rule changes and their decisions). Facts only. */
+  | { kind: 'competition_notice'; userId: string; notice: CompetitionNotice };
+
+export type CompetitionNotice =
+  | {
+      type: 'rule_change_approved';
+      competitionName: string;
+      slug: string;
+      fromVersion: number;
+      toVersion: number;
+      changedFields: string[];
+      affectedRounds: string;
+      affectedParticipants: string;
+      reason: string;
+    }
+  | { type: 'rule_exception_rejected'; competitionName: string; slug: string; reason: string };
 
 /** Facts for a security notification. Never contains a secret. */
 export type SecurityNotice =
@@ -106,6 +122,10 @@ export type SecurityNotice =
       reason: string;
     };
 
+export interface RuleExceptionJob {
+  exceptionId: string;
+}
+
 export interface MfaResetJob {
   requestId: string;
 }
@@ -130,6 +150,18 @@ export const Jobs = {
     name: 'governance.role-change.apply',
     retryLimit: 10,
     retryDelay: 60,
+    retryBackoff: true,
+    expireInSeconds: 60,
+    deadLetter: true,
+  }),
+  /**
+   * Applies an approved rule exception once its notices are queued (plan §1.1: entries are
+   * notified before the new version takes effect). Idempotent.
+   */
+  ruleExceptionApply: define<RuleExceptionJob>({
+    name: 'competitions.rule-exception.apply',
+    retryLimit: 10,
+    retryDelay: 30,
     retryBackoff: true,
     expireInSeconds: 60,
     deadLetter: true,

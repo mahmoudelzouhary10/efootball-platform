@@ -24,6 +24,7 @@ import {
   competitionStaff,
   CompetitionStatusValue,
   organizerProfiles,
+  ruleExceptions,
   users,
 } from '../../db/schema';
 import { Permission, permissionsFor } from '../access/permissions';
@@ -38,6 +39,7 @@ import {
   withRanking,
   workloadKey,
 } from './competition-rules';
+import { listRuleExceptions } from './rule-exception.queries';
 
 type Competition = typeof competitions.$inferSelect;
 type Organizer = typeof organizerProfiles.$inferSelect;
@@ -274,6 +276,7 @@ export class CompetitionService {
         'admin',
       ]);
       this.expectNotEnded(c);
+      await this.expectNoOpenException(c.id, tx);
       if (c.currentRuleVersionNo !== input.baseVersionNo) {
         throw new AppError(
           409,
@@ -404,6 +407,93 @@ export class CompetitionService {
           targetType: 'competition',
           targetId: c.id,
           metadata: { actor, ruleVersion: c.currentRuleVersionNo },
+        },
+        tx,
+      );
+      return c.id;
+    });
+    return this.manageViewById(auth, id);
+  }
+
+  /**
+   * published → registration_open, at or after the published opening time (plan §2.1, §13.2).
+   * Freezes the critical rules: from now on a critical change needs an approved rule exception.
+   * Official competitions must have an independent referee (O-115, plan §3).
+   */
+  async openRegistration(
+    auth: AuthContext,
+    slug: string,
+    version: number,
+  ): Promise<CompetitionManageResponse> {
+    const id = await this.db.transaction(async (tx) => {
+      const { c, actor, organizer } = await this.lockForChange(auth, slug, tx, [
+        'organizer',
+        'competition_moderator',
+        'admin',
+      ]);
+      this.expectStatus(c, ['published']);
+      this.expectVersion(c, version);
+      if (organizer.status !== 'active') {
+        throw new AppError(403, ErrorCode.ORGANIZER_REQUIRED, 'The organizer is suspended');
+      }
+      this.checkTierRights(organizer, c.isOfficial, c.isRated, c.visibility);
+      const rules = await this.currentRules(c, tx);
+      validateRules(rules, c.entryType, engineTier(c.isOfficial, organizer.tier));
+      if (
+        c.capacityReview === 'pending' ||
+        (c.capacityReview === 'approved' && c.capacityReviewedWorkload !== workloadKey(rules))
+      ) {
+        throw new AppError(
+          409,
+          ErrorCode.CAPACITY_REVIEW_REQUIRED,
+          'The owner must approve this event’s capacity first',
+        );
+      }
+      await this.expectNoOpenException(c.id, tx);
+      const now = this.clock.now();
+      if (now < c.registrationOpensAt) {
+        throw new AppError(
+          409,
+          ErrorCode.COMPETITION_STATE,
+          'Registration opens at the published time',
+        );
+      }
+      if (now >= c.registrationClosesAt) {
+        throw new AppError(409, ErrorCode.COMPETITION_STATE, 'The registration window has passed');
+      }
+      if (c.isOfficial) {
+        const staff = await this.activeStaff(c.id, tx);
+        if (!staff.some((s) => s.role === 'referee')) {
+          throw new AppError(
+            422,
+            ErrorCode.COMPETITION_INVALID,
+            'An Official competition needs an independent referee',
+            {
+              staff: ['assign a referee who is not the organizer'],
+            },
+          );
+        }
+      }
+      await tx
+        .update(competitions)
+        .set({
+          status: 'registration_open',
+          rulesFrozenAt: now,
+          version: c.version + 1,
+          updatedAt: now,
+        })
+        .where(eq(competitions.id, c.id));
+      await this.audit.record(
+        {
+          actorUserId: auth.userId,
+          action: 'competition.registration_opened',
+          targetType: 'competition',
+          targetId: c.id,
+          metadata: {
+            actor,
+            ruleVersion: c.currentRuleVersionNo,
+            criticalHash: criticalHash(rules),
+          },
         },
         tx,
       );
@@ -640,7 +730,8 @@ export class CompetitionService {
    * The acting role on this competition. Admins need COMPETITION_MANAGE and an MFA-verified session,
    * like every platform permission. Organizer and staff powers come from the competition itself.
    */
-  private actorOf(auth: AuthContext, c: Competition, staff: StaffRow[]): Actor | null {
+  /** Module-internal (used by RuleExceptionService). */
+  actorOf(auth: AuthContext, c: Competition, staff: StaffRow[]): Actor | null {
     if (c.organizerUserId === auth.userId) return 'organizer';
     const mine = staff.find((s) => s.userId === auth.userId);
     if (mine) return mine.role;
@@ -655,7 +746,8 @@ export class CompetitionService {
   }
 
   /** Locks the competition row and checks that the actor may change it. */
-  private async lockForChange(
+  /** Module-internal (used by RuleExceptionService). */
+  async lockForChange(
     auth: AuthContext,
     slug: string,
     tx: Tx,
@@ -751,7 +843,8 @@ export class CompetitionService {
     }
   }
 
-  private expectNotEnded(c: Competition): void {
+  /** Module-internal (used by RuleExceptionService). */
+  expectNotEnded(c: Competition): void {
     if (ENDED.includes(c.status)) {
       throw new AppError(
         409,
@@ -761,7 +854,8 @@ export class CompetitionService {
     }
   }
 
-  private expectVersion(c: Competition, version: number): void {
+  /** Module-internal (used by RuleExceptionService). */
+  expectVersion(c: Competition, version: number): void {
     if (c.version !== version) {
       throw new AppError(
         409,
@@ -794,7 +888,8 @@ export class CompetitionService {
     return c;
   }
 
-  private async insertVersion(
+  /** Module-internal (used by RuleExceptionService). */
+  async insertVersion(
     tx: Tx,
     competitionId: string,
     versionNo: number,
@@ -802,6 +897,7 @@ export class CompetitionService {
     changelog: string | null,
     userId: string,
     now: Date,
+    exceptionId: string | null = null,
   ): Promise<void> {
     await tx.insert(competitionRuleVersions).values({
       competitionId,
@@ -809,12 +905,14 @@ export class CompetitionService {
       rules: rules as unknown as Record<string, unknown>,
       criticalHash: criticalHash(rules),
       changelog,
+      exceptionId,
       createdBy: userId,
       createdAt: now,
     });
   }
 
-  private async currentRules(c: Competition, executor: DbExecutor): Promise<CompetitionRules> {
+  /** Module-internal (used by RuleExceptionService). */
+  async currentRules(c: Competition, executor: DbExecutor): Promise<CompetitionRules> {
     const [v] = await executor
       .select({ rules: competitionRuleVersions.rules })
       .from(competitionRuleVersions)
@@ -827,7 +925,8 @@ export class CompetitionService {
     return v!.rules as unknown as CompetitionRules;
   }
 
-  private async activeStaff(competitionId: string, executor: DbExecutor): Promise<StaffRow[]> {
+  /** Module-internal (used by RuleExceptionService). */
+  async activeStaff(competitionId: string, executor: DbExecutor): Promise<StaffRow[]> {
     return executor
       .select()
       .from(competitionStaff)
@@ -849,7 +948,8 @@ export class CompetitionService {
     return row ?? null;
   }
 
-  private async manageViewById(auth: AuthContext, id: string): Promise<CompetitionManageResponse> {
+  /** Module-internal (used by RuleExceptionService). */
+  async manageViewById(auth: AuthContext, id: string): Promise<CompetitionManageResponse> {
     const [c] = await this.db
       .select({ slug: competitions.slug })
       .from(competitions)
@@ -962,8 +1062,32 @@ export class CompetitionService {
         canDecideDisputes: s.canDecideDisputes,
         grantedAt: s.grantedAt.toISOString(),
       })),
+      ruleExceptions: await listRuleExceptions(executor, eq(ruleExceptions.competitionId, c.id)),
       canManage: actor !== 'referee',
     };
+  }
+
+  /** Module-internal: refuses rule changes while an exception is pending or not yet applied. */
+  async expectNoOpenException(competitionId: string, executor: DbExecutor): Promise<void> {
+    const [open] = await executor
+      .select({ id: ruleExceptions.id })
+      .from(ruleExceptions)
+      .where(
+        and(
+          eq(ruleExceptions.competitionId, competitionId),
+          or(
+            eq(ruleExceptions.status, 'pending'),
+            and(eq(ruleExceptions.status, 'approved'), isNull(ruleExceptions.appliedAt)),
+          ),
+        ),
+      );
+    if (open) {
+      throw new AppError(
+        409,
+        ErrorCode.RULE_EXCEPTION_OPEN,
+        'A rule exception is open; it must be decided and applied, or withdrawn, first',
+      );
+    }
   }
 }
 

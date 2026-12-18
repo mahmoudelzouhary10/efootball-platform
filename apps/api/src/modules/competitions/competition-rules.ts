@@ -153,3 +153,16 @@ export function validateSchedule(
   }
   if (Object.keys(errors).length > 0) throw invalid(errors);
 }
+
+/** Top-level critical fields whose value differs between two rules documents. */
+export function changedCriticalFields(before: CompetitionRules, after: CompetitionRules): string[] {
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  return [...keys]
+    .filter((k) => !(NON_CRITICAL_RULE_FIELDS as readonly string[]).includes(k))
+    .filter(
+      (k) =>
+        canonical((before as Record<string, unknown>)[k] ?? null) !==
+        canonical((after as Record<string, unknown>)[k] ?? null),
+    )
+    .sort();
+}

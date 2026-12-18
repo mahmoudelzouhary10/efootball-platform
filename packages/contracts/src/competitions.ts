@@ -186,6 +186,48 @@ export const capacityApprovalSchema = z.strictObject({
   reason: reasonSchema,
 });
 
+/** A critical change after the freeze (plan §1.1, matrix §4). */
+export const ruleExceptionRequestSchema = z.strictObject({
+  baseVersionNo: z.number().int().min(1),
+  rules: competitionRulesSchema,
+  changelog: z.string().trim().min(3).max(500),
+  reason: reasonSchema,
+  /** Which rounds are affected and what happens to them. */
+  affectedRounds: z.string().trim().min(3).max(1000),
+  /** Who is affected (entries, staff), in words. */
+  affectedParticipants: z.string().trim().min(3).max(1000),
+});
+export type RuleExceptionRequestInput = z.input<typeof ruleExceptionRequestSchema>;
+
+export const RULE_EXCEPTION_STATUSES = ['pending', 'approved', 'rejected', 'withdrawn'] as const;
+export type RuleExceptionStatus = (typeof RULE_EXCEPTION_STATUSES)[number];
+
+export interface RuleExceptionItem {
+  id: string;
+  competition: { slug: string; name: string; status: CompetitionStatus };
+  status: RuleExceptionStatus;
+  fromVersion: number;
+  toVersion: number;
+  changedFields: string[];
+  changelog: string;
+  reason: string;
+  affectedRounds: string;
+  affectedParticipants: string;
+  entrantsAtRequest: number;
+  requestedBy: string | null;
+  createdAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  notifiedAt: string | null;
+  appliedAt: string | null;
+  proposedRules: CompetitionRules;
+}
+
+export interface RuleExceptionQueueResponse {
+  items: RuleExceptionItem[];
+}
+
 // ── responses ─────────────────────────────────────────────────────────────────
 
 export interface CompetitionSummary {
@@ -240,6 +282,7 @@ export interface CompetitionManageResponse extends CompetitionResponse {
     critical: boolean;
   }[];
   staff: CompetitionStaffItem[];
+  ruleExceptions: RuleExceptionItem[];
   canManage: boolean;
 }
 

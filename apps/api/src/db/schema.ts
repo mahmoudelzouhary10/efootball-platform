@@ -1193,7 +1193,11 @@ export type CompetitionStatusValue =
   | 'paused'
   | 'cancelled';
 
-/** The approved versioned exception process; for critical changes after the freeze only. */
+/**
+ * The approved versioned exception process; for critical changes after the freeze only (plan §1.1,
+ * matrix §4). A request carries the proposed rules; a decision is final (trigger). An approved
+ * exception is applied by a job, after its notices are queued.
+ */
 export const ruleExceptions = pgTable(
   'rule_exceptions',
   {
@@ -1205,30 +1209,55 @@ export const ruleExceptions = pgTable(
     toVersion: integer('to_version').notNull(),
     requestedBy: uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
     reason: text('reason').notNull(),
+    /** Rounds affected and what happens to them. */
     affected: text('affected').notNull(),
+    /** Who is affected (entries, staff), in words. */
+    affectedParticipants: text('affected_participants').notNull(),
+    /** Confirmed entries when the request was made. */
+    entrantsAtRequest: integer('entrants_at_request').notNull(),
+    proposedRules: jsonb('proposed_rules').$type<Record<string, unknown>>().notNull(),
+    proposedCriticalHash: text('proposed_critical_hash').notNull(),
+    changedFields: jsonb('changed_fields').$type<string[]>().notNull(),
+    changelog: text('changelog').notNull(),
     status: text('status')
-      .$type<'pending' | 'approved' | 'rejected'>()
+      .$type<'pending' | 'approved' | 'rejected' | 'withdrawn'>()
       .notNull()
       .default('pending'),
     decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'restrict' }),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     decisionReason: text('decision_reason'),
+    /** The owner approved the new workload of an Official event with this decision. */
+    capacityApproved: boolean('capacity_approved').notNull().default(false),
     notifiedAt: timestamp('notified_at', { withTimezone: true }),
+    appliedAt: timestamp('applied_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
     check('ck_rule_exception_versions', sql`${t.toVersion} = ${t.fromVersion} + 1`),
-    check('ck_rule_exception_status', sql`${t.status} IN ('pending', 'approved', 'rejected')`),
     check(
-      'ck_rule_exception_decision',
-      sql`(${t.status} = 'pending') = (${t.decidedBy} IS NULL) AND (${t.status} = 'pending') = (${t.decisionReason} IS NULL)`,
+      'ck_rule_exception_status',
+      sql`${t.status} IN ('pending', 'approved', 'rejected', 'withdrawn')`,
+    ),
+    check(
+      'ck_rule_exception_decided',
+      sql`(${t.status} IN ('approved', 'rejected')) = (${t.decidedBy} IS NOT NULL AND ${t.decidedAt} IS NOT NULL AND ${t.decisionReason} IS NOT NULL)`,
     ),
     check(
       'ck_rule_exception_decider',
       sql`${t.decidedBy} IS NULL OR ${t.decidedBy} IS DISTINCT FROM ${t.requestedBy}`,
     ),
+    check(
+      'ck_rule_exception_applied',
+      sql`${t.appliedAt} IS NULL OR (${t.status} = 'approved' AND ${t.notifiedAt} IS NOT NULL AND ${t.appliedAt} >= ${t.notifiedAt})`,
+    ),
+    check('ck_rule_exception_notified', sql`${t.notifiedAt} IS NULL OR ${t.status} = 'approved'`),
+    check('ck_rule_exception_hash', sql`${t.proposedCriticalHash} ~ '^[0-9a-f]{64}$'`),
+    // One open exception per competition: pending, or approved and not applied yet.
     uniqueIndex('uq_rule_exception_open')
       .on(t.competitionId)
+      .where(sql`${t.status} = 'pending' OR (${t.status} = 'approved' AND ${t.appliedAt} IS NULL)`),
+    index('ix_rule_exception_queue')
+      .on(t.createdAt)
       .where(sql`${t.status} = 'pending'`),
   ],
 );
