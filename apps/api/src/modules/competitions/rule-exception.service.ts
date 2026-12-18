@@ -38,6 +38,7 @@ import {
   workloadKey,
 } from './competition-rules';
 import { CompetitionService } from './competition.service';
+import { EntryService } from './entry.service';
 import { listRuleExceptions } from './rule-exception.queries';
 
 type RequestParsed = ReturnType<typeof ruleExceptionRequestSchema.parse>;
@@ -62,6 +63,7 @@ export class RuleExceptionService implements OnModuleInit {
     private readonly audit: AuditService,
     private readonly jobs: JobsService,
     private readonly competitionsSvc: CompetitionService,
+    private readonly entriesSvc: EntryService,
     private readonly mailer: Mailer,
     @Inject(APP_CONFIG) private readonly cfg: AppConfig,
   ) {}
@@ -116,6 +118,9 @@ export class RuleExceptionService implements OnModuleInit {
         c.registrationOpensAt,
         c.registrationClosesAt,
         c.rosterLockAt,
+        c.entryCheckInOpensAt,
+        c.entryCheckInClosesAt,
+        c.confirmedCount,
       );
       const changedFields = changedCriticalFields(previous, rules);
       if (changedFields.length === 0) {
@@ -207,6 +212,8 @@ export class RuleExceptionService implements OnModuleInit {
         .update(ruleExceptions)
         .set({ status: 'withdrawn' })
         .where(eq(ruleExceptions.id, e.id));
+      // A lower proposed capacity no longer holds places back.
+      await this.entriesSvc.fillFromWaitlist(tx, c.id, auth.userId);
       await this.audit.record(
         {
           actorUserId: auth.userId,
@@ -280,6 +287,7 @@ export class RuleExceptionService implements OnModuleInit {
             decisionReason: reason,
           })
           .where(eq(ruleExceptions.id, e.id));
+        await this.entriesSvc.fillFromWaitlist(tx, c!.id, auth.userId);
         await this.notify(
           tx,
           [c!.organizerUserId, e.requestedBy],
@@ -329,6 +337,9 @@ export class RuleExceptionService implements OnModuleInit {
         c!.registrationOpensAt,
         c!.registrationClosesAt,
         c!.rosterLockAt,
+        c!.entryCheckInOpensAt,
+        c!.entryCheckInClosesAt,
+        c!.confirmedCount,
       );
       const previous = await this.competitionsSvc.currentRules(c!, tx);
       let capacityApproved = false;
@@ -368,6 +379,8 @@ export class RuleExceptionService implements OnModuleInit {
         c!.organizerUserId,
         e.requestedBy,
         ...staff.map((s) => s.userId),
+        // Every player with an active entry (pending, confirmed or waiting) is told too.
+        ...(await this.entriesSvc.activeEntrantUserIds(c!.id, tx)),
       ]);
       for (const userId of recipients) {
         const [n] = await tx
@@ -446,6 +459,7 @@ export class RuleExceptionService implements OnModuleInit {
         .set({
           currentRuleVersionNo: e.toVersion,
           capacity: rules.capacity,
+          waitlistEnabled: rules.registration.waitingList,
           ...(e.capacityApproved
             ? {
                 capacityReview: 'approved' as const,
@@ -459,6 +473,8 @@ export class RuleExceptionService implements OnModuleInit {
         })
         .where(eq(competitions.id, c!.id));
       await tx.update(ruleExceptions).set({ appliedAt: now }).where(eq(ruleExceptions.id, e.id));
+      // A larger capacity (or a waiting list switched on) may free places at once.
+      await this.entriesSvc.fillFromWaitlist(tx, c!.id, e.decidedBy);
       await this.audit.record(
         {
           actorUserId: e.decidedBy,

@@ -344,6 +344,30 @@ export function competitionNoticeEmail(
   appUrl: string,
 ): MailMessage {
   const page = new URL(`/competitions/${notice.slug}`, appUrl).toString();
+  const done = (subject: string, lines: string[]): MailMessage => ({
+    to,
+    subject: `${notice.competitionName}: ${subject}`,
+    text: [`Hi ${username},`, '', ...lines, page, '', '— eFootball Platform'].join('\n'),
+  });
+  if (notice.type === 'entry_confirmed') {
+    return done('your place is confirmed', [
+      notice.how === 'promoted'
+        ? `A place opened up and you moved from the waiting list to a confirmed place in ${notice.competitionName}.`
+        : `Your entry in ${notice.competitionName} was approved. Your place is confirmed.`,
+    ]);
+  }
+  if (notice.type === 'entry_rejected') {
+    return done('entry not accepted', [
+      `Your entry in ${notice.competitionName} was not accepted.`,
+      `Reason given: ${notice.reason}`,
+    ]);
+  }
+  if (notice.type === 'entry_withdrawn_no_check_in') {
+    return done('removed for missing check-in', [
+      `You did not check in before check-in closed, so your entry in ${notice.competitionName} was withdrawn before the draw.`,
+      'No match was played and no result or loss is recorded against you.',
+    ]);
+  }
   if (notice.type === 'rule_exception_rejected') {
     return {
       to,

@@ -136,10 +136,29 @@ export function validateSchedule(
   opensAt: Date,
   closesAt: Date,
   rosterLockAt: Date | null,
+  checkInOpensAt: Date | null = null,
+  checkInClosesAt: Date | null = null,
+  confirmedCount = 0,
 ): void {
   const errors: Record<string, string[]> = {};
   const add = (path: string, message: string) => (errors[path] ??= []).push(message);
   if (!(opensAt < closesAt)) add('registrationClosesAt', 'must be after registration opens');
+  if (rules.capacity < confirmedCount) {
+    // Never below the entries already confirmed (P03-04): nobody loses a confirmed place this way.
+    add('rules.capacity', `cannot be below the ${confirmedCount} confirmed entries`);
+  }
+  if (rules.entryCheckIn) {
+    if (!checkInOpensAt || !checkInClosesAt) {
+      add('entryCheckInOpensAt', 'the rules ask for check-in: publish its window');
+    } else {
+      if (checkInOpensAt < closesAt)
+        add('entryCheckInOpensAt', 'must be at or after registration closes');
+      if (!(checkInOpensAt < checkInClosesAt))
+        add('entryCheckInClosesAt', 'must be after check-in opens');
+    }
+  } else if (checkInOpensAt || checkInClosesAt) {
+    add('entryCheckInOpensAt', 'the rules have no check-in');
+  }
   if (entryType === 'individual' && rosterLockAt)
     add('rosterLockAt', 'only clan competitions have a roster lock');
   if (entryType === 'clan' && rules.roster) {

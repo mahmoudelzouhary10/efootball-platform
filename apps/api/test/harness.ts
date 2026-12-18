@@ -96,7 +96,7 @@ export async function createHarness(): Promise<Harness> {
       await db.transaction(async (tx) => {
         await tx.execute(sql`SET LOCAL session_replication_role = replica`);
         await tx.execute(
-          sql`TRUNCATE users, email_deliveries, audit_anchors, mfa_reset_requests, game_identities, game_identity_events, game_id_verifications, game_id_appeals, game_id_conflicts, policy_acceptances, organizer_profiles, organizer_applications, organizer_events, organizer_appeals, sessions, auth_tokens, user_roles, audit_logs, media, player_profiles, clans, clan_applications, clan_memberships, clan_invitations, clan_join_requests, competitions, competition_rule_versions, rule_exceptions, rule_exception_notices, competition_staff RESTART IDENTITY CASCADE`,
+          sql`TRUNCATE users, email_deliveries, audit_anchors, mfa_reset_requests, game_identities, game_identity_events, game_id_verifications, game_id_appeals, game_id_conflicts, policy_acceptances, organizer_profiles, organizer_applications, organizer_events, organizer_appeals, sessions, auth_tokens, user_roles, audit_logs, media, player_profiles, clans, clan_applications, clan_memberships, clan_invitations, clan_join_requests, competitions, competition_rule_versions, rule_exceptions, rule_exception_notices, competition_staff, entries RESTART IDENTITY CASCADE`,
         );
         await tx.execute(
           sql`UPDATE audit_chain_head SET seq = 0, hash = repeat('0', 64) WHERE id = 1`,

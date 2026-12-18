@@ -55,7 +55,12 @@ export type CompetitionNotice =
       affectedParticipants: string;
       reason: string;
     }
-  | { type: 'rule_exception_rejected'; competitionName: string; slug: string; reason: string };
+  | { type: 'rule_exception_rejected'; competitionName: string; slug: string; reason: string }
+  /** An entry got a confirmed place: approved by staff, or promoted from the waiting list. */
+  | { type: 'entry_confirmed'; competitionName: string; slug: string; how: 'approved' | 'promoted' }
+  | { type: 'entry_rejected'; competitionName: string; slug: string; reason: string }
+  /** Removed before the draw for missing check-in: no match, no result, no loss. */
+  | { type: 'entry_withdrawn_no_check_in'; competitionName: string; slug: string };
 
 /** Facts for a security notification. Never contains a secret. */
 export type SecurityNotice =

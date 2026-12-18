@@ -11,7 +11,12 @@ import {
   competitionTransitionSchema,
   CreateCompetitionInput,
   createCompetitionSchema,
+  entryDecisionSchema,
+  EntryListResponse,
+  ManageEntryItem,
+  ManageEntryListResponse,
   NewRuleVersionInput,
+  withdrawEntrySchema,
   RuleExceptionItem,
   RuleExceptionQueueResponse,
   RuleExceptionRequestInput,
@@ -27,6 +32,7 @@ import { CurrentAuth, Public } from '../identity/auth.decorators';
 import type { AuthContext } from '../identity/session.service';
 import { CompetitionService } from './competition.service';
 import { RuleExceptionService } from './rule-exception.service';
+import { EntryService } from './entry.service';
 
 /**
  * Competitions (P03-02). Public pages under /competitions; organizer and staff tools under
@@ -38,6 +44,7 @@ export class CompetitionController {
   constructor(
     private readonly competitions: CompetitionService,
     private readonly exceptions: RuleExceptionService,
+    private readonly entries: EntryService,
   ) {}
 
   /** Public listing: published, publicly listed competitions. */
@@ -231,5 +238,103 @@ export class CompetitionController {
     @Body(new ZodPipe(competitionReasonSchema)) body: { reason: string },
   ): Promise<RuleExceptionItem> {
     return this.exceptions.waiveNotice(auth, id, noticeId, body.reason);
+  }
+
+  // ── entries (P03-04) ───────────────────────────────────────────────────────
+
+  /** Public: confirmed entries and the waiting list. Verification status only, never a Game ID. */
+  @Public()
+  @Get('competitions/:slug/entries')
+  entryList(@Param('slug') slug: string): Promise<EntryListResponse> {
+    return this.entries.publicList(slug);
+  }
+
+  @Get('competitions/:slug/entries/me')
+  myEntry(@CurrentAuth() auth: AuthContext, @Param('slug') slug: string): Promise<ManageEntryItem> {
+    return this.entries.mine(auth, slug);
+  }
+
+  @Post('competitions/:slug/entries')
+  @HttpCode(201)
+  register(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+  ): Promise<ManageEntryItem> {
+    return this.entries.register(auth, slug);
+  }
+
+  @Post('competitions/:slug/entries/me/withdraw')
+  @HttpCode(200)
+  withdrawEntry(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Body(new ZodPipe(withdrawEntrySchema)) body: { reason?: string },
+  ): Promise<ManageEntryItem> {
+    return this.entries.withdraw(auth, slug, body.reason);
+  }
+
+  @Post('competitions/:slug/entries/me/check-in')
+  @HttpCode(200)
+  checkIn(@CurrentAuth() auth: AuthContext, @Param('slug') slug: string): Promise<ManageEntryItem> {
+    return this.entries.checkIn(auth, slug);
+  }
+
+  @Get('competitions/:slug/manage/entries')
+  manageEntries(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+  ): Promise<ManageEntryListResponse> {
+    return this.entries.manageList(auth, slug);
+  }
+
+  @Post('competitions/:slug/entries/:id/approve')
+  @HttpCode(200)
+  approveEntry(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ManageEntryItem> {
+    return this.entries.approve(auth, slug, id);
+  }
+
+  @Post('competitions/:slug/entries/:id/reject')
+  @HttpCode(200)
+  rejectEntry(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(entryDecisionSchema)) body: { reason: string },
+  ): Promise<ManageEntryItem> {
+    return this.entries.reject(auth, slug, id, body.reason);
+  }
+
+  @Post('competitions/:slug/close-registration')
+  @HttpCode(200)
+  closeRegistration(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Body(new ZodPipe(competitionTransitionSchema)) body: { version: number },
+  ): Promise<CompetitionManageResponse> {
+    return this.entries.closeRegistration(auth, slug, body.version);
+  }
+
+  @Post('competitions/:slug/check-in/open')
+  @HttpCode(200)
+  openCheckIn(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Body(new ZodPipe(competitionTransitionSchema)) body: { version: number },
+  ): Promise<CompetitionManageResponse> {
+    return this.entries.openCheckIn(auth, slug, body.version);
+  }
+
+  @Post('competitions/:slug/check-in/close')
+  @HttpCode(200)
+  closeCheckIn(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Body(new ZodPipe(competitionTransitionSchema)) body: { version: number },
+  ): Promise<CompetitionManageResponse> {
+    return this.entries.closeCheckIn(auth, slug, body.version);
   }
 }
