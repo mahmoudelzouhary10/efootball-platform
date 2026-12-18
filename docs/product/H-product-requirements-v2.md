@@ -43,7 +43,7 @@ One account per person, and one account can hold several roles. Scope is shown i
 | Registered user                         | platform              | signing up and verifying email                  |
 | Player                                  | platform              | creating a player profile                       |
 | Clan member, co-leader, leader          | clan                  | membership (approved rules)                     |
-| Lineup captain                          | clan × competition    | named by the leader (proposal)                  |
+| Lineup captain                          | clan × competition    | named by the leader (O-13, approved)            |
 | Verified organizer                      | platform capability   | an organizer application approved by an admin   |
 | Competition admin                       | competition           | appointed by that competition's organizer       |
 | Referee                                 | competition           | appointed by the organizer or competition admin |
@@ -306,7 +306,7 @@ The full chain is in doc G. The main ones:
 
 ## 9. Edge cases (beyond S1–S24)
 
-- **Leaving a clan during a locked competition.** The player may leave but cannot appear for another clan in that competition (proposal, O-9).
+- **Leaving a clan during a locked competition.** The player may leave but cannot appear for another clan in that competition (O-9, approved 18 Dec 2026; full rule in the decision register).
 - **Player banned from the platform mid-competition.** Open matches go to staff. No automatic result.
 - **Organizer loses verification.** Their running competitions are frozen until an admin reassigns or completes them.
 - **Rule version changed after a match was played.** The match keeps the rule version it was played under.
