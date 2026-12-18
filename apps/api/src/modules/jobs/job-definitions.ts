@@ -39,7 +39,23 @@ export type EmailJob =
   /** Link that confirms the account's email for a two-step reset request (token made at send). */
   | { kind: 'mfa_reset_confirm'; userId: string }
   /** The reset was approved: when it happens, and a link to cancel it until then. */
-  | { kind: 'mfa_reset_cancel_link'; userId: string; executesAt: string };
+  | { kind: 'mfa_reset_cancel_link'; userId: string; executesAt: string }
+  /** Competition notices (rule changes and their decisions). Facts only. */
+  | { kind: 'competition_notice'; userId: string; notice: CompetitionNotice };
+
+export type CompetitionNotice =
+  | {
+      type: 'rule_change_approved';
+      competitionName: string;
+      slug: string;
+      fromVersion: number;
+      toVersion: number;
+      changedFields: string[];
+      affectedRounds: string;
+      affectedParticipants: string;
+      reason: string;
+    }
+  | { type: 'rule_exception_rejected'; competitionName: string; slug: string; reason: string };
 
 /** Facts for a security notification. Never contains a secret. */
 export type SecurityNotice =
@@ -106,6 +122,14 @@ export type SecurityNotice =
       reason: string;
     };
 
+export interface RuleExceptionJob {
+  exceptionId: string;
+}
+
+export interface RuleNoticeJob {
+  noticeId: string;
+}
+
 export interface MfaResetJob {
   requestId: string;
 }
@@ -133,6 +157,37 @@ export const Jobs = {
     retryBackoff: true,
     expireInSeconds: 60,
     deadLetter: true,
+  }),
+  /**
+   * Applies an approved rule exception once every notice was accepted by the mail provider (or
+   * waived with a reason). Does nothing until then; idempotent.
+   */
+  ruleExceptionApply: define<RuleExceptionJob>({
+    name: 'competitions.rule-exception.apply',
+    retryLimit: 10,
+    retryDelay: 30,
+    retryBackoff: true,
+    expireInSeconds: 60,
+    deadLetter: true,
+  }),
+  /** Sends one rule-change notice; records provider acceptance or, after the last try, failure. */
+  ruleNoticeSend: define<RuleNoticeJob>({
+    name: 'competitions.rule-notice.send',
+    retryLimit: 8,
+    retryDelay: 30,
+    retryBackoff: true,
+    expireInSeconds: 120,
+    deadLetter: true,
+  }),
+  /** Hourly safety net: re-checks approved exceptions not applied yet (lost jobs, recovery). */
+  ruleExceptionSweep: define<Record<string, never>>({
+    name: 'competitions.rule-exception.sweep',
+    retryLimit: 2,
+    retryDelay: 60,
+    retryBackoff: false,
+    expireInSeconds: 120,
+    deadLetter: false,
+    cron: '53 * * * *',
   }),
   /** Safety net: applies any due role change whose own job was lost. */
   roleChangeSweep: define<Record<string, never>>({

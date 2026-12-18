@@ -1,4 +1,4 @@
-import type { SecurityNotice } from '../jobs/job-definitions';
+import type { CompetitionNotice, SecurityNotice } from '../jobs/job-definitions';
 import type { MailMessage } from './mailer';
 
 /**
@@ -320,6 +320,60 @@ export function mfaResetCancelEmail(
       "If you didn't ask for this, cancel it with this link before then:",
       link,
       ...SIGN_OFF,
+    ].join('\n'),
+  };
+}
+
+const FIELD_NAMES: Record<string, string> = {
+  format: 'format',
+  capacity: 'number of places',
+  gamesPerEncounter: 'games per encounter',
+  points: 'points',
+  seedingMethod: 'seeding method',
+  roster: 'roster rules',
+  deadlines: 'deadlines',
+  evidencePolicy: 'evidence policy',
+  ranking: 'ranking order',
+};
+
+/** Competition notices: rule changes after the freeze and their decisions. */
+export function competitionNoticeEmail(
+  to: string,
+  username: string,
+  notice: CompetitionNotice,
+  appUrl: string,
+): MailMessage {
+  const page = new URL(`/competitions/${notice.slug}`, appUrl).toString();
+  if (notice.type === 'rule_exception_rejected') {
+    return {
+      to,
+      subject: `${notice.competitionName}: rule change request rejected`,
+      text: [
+        `Hi ${username},`,
+        '',
+        `The requested change to the rules of ${notice.competitionName} was rejected. The current rules stay in force.`,
+        `Reason given: ${notice.reason}`,
+        page,
+        '',
+        '— eFootball Platform',
+      ].join('\n'),
+    };
+  }
+  const fields = notice.changedFields.map((f) => FIELD_NAMES[f] ?? f).join(', ');
+  return {
+    to,
+    subject: `${notice.competitionName}: the rules are changing`,
+    text: [
+      `Hi ${username},`,
+      '',
+      `An approved exception changes the rules of ${notice.competitionName} from version ${notice.fromVersion} to version ${notice.toVersion}.`,
+      `What changes: ${fields}.`,
+      `Rounds affected: ${notice.affectedRounds}`,
+      `Who is affected: ${notice.affectedParticipants}`,
+      `Reason given: ${notice.reason}`,
+      `Read the new rules: ${page}`,
+      '',
+      '— eFootball Platform',
     ].join('\n'),
   };
 }

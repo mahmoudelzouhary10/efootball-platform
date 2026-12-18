@@ -104,6 +104,8 @@ export const ErrorCode = {
   RULES_FROZEN: 'RULES_FROZEN',
   /** The person cannot hold this competition role (conflict of interest or already staff). */
   COMPETITION_STAFF_CONFLICT: 'COMPETITION_STAFF_CONFLICT',
+  /** A rule exception is already open (pending, or approved and not applied yet). */
+  RULE_EXCEPTION_OPEN: 'RULE_EXCEPTION_OPEN',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

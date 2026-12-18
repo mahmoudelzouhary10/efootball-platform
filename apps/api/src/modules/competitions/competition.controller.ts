@@ -12,6 +12,10 @@ import {
   CreateCompetitionInput,
   createCompetitionSchema,
   NewRuleVersionInput,
+  RuleExceptionItem,
+  RuleExceptionQueueResponse,
+  RuleExceptionRequestInput,
+  ruleExceptionRequestSchema,
   newRuleVersionSchema,
   UpdateCompetitionInput,
   updateCompetitionSchema,
@@ -22,6 +26,7 @@ import { RequirePermissions, RequireStepUp } from '../access/permissions.guard';
 import { CurrentAuth, Public } from '../identity/auth.decorators';
 import type { AuthContext } from '../identity/session.service';
 import { CompetitionService } from './competition.service';
+import { RuleExceptionService } from './rule-exception.service';
 
 /**
  * Competitions (P03-02). Public pages under /competitions; organizer and staff tools under
@@ -30,7 +35,10 @@ import { CompetitionService } from './competition.service';
  */
 @Controller()
 export class CompetitionController {
-  constructor(private readonly competitions: CompetitionService) {}
+  constructor(
+    private readonly competitions: CompetitionService,
+    private readonly exceptions: RuleExceptionService,
+  ) {}
 
   /** Public listing: published, publicly listed competitions. */
   @Public()
@@ -138,5 +146,90 @@ export class CompetitionController {
     @Body(new ZodPipe(capacityApprovalSchema)) body: { ruleVersionNo: number; reason: string },
   ): Promise<CompetitionManageResponse> {
     return this.competitions.approveCapacity(auth, slug, body.ruleVersionNo, body.reason);
+  }
+
+  /** published → registration_open; freezes the critical rules. */
+  @Post('competitions/:slug/open-registration')
+  @HttpCode(200)
+  openRegistration(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Body(new ZodPipe(competitionTransitionSchema)) body: { version: number },
+  ): Promise<CompetitionManageResponse> {
+    return this.competitions.openRegistration(auth, slug, body.version);
+  }
+
+  @Post('competitions/:slug/rule-exceptions')
+  @HttpCode(201)
+  requestException(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Body(new ZodPipe(ruleExceptionRequestSchema)) body: RuleExceptionRequestInput,
+  ): Promise<CompetitionManageResponse> {
+    return this.exceptions.request(auth, slug, body);
+  }
+
+  @Post('competitions/:slug/rule-exceptions/:id/withdraw')
+  @HttpCode(200)
+  withdrawException(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(competitionReasonSchema)) body: { reason: string },
+  ): Promise<CompetitionManageResponse> {
+    return this.exceptions.withdraw(auth, slug, id, body.reason);
+  }
+
+  @Get('admin/rule-exceptions')
+  @RequirePermissions(Permission.RULE_EXCEPTION_DECIDE)
+  exceptionQueue(): Promise<RuleExceptionQueueResponse> {
+    return this.exceptions.queue();
+  }
+
+  @Post('admin/rule-exceptions/:id/approve')
+  @HttpCode(200)
+  @RequirePermissions(Permission.RULE_EXCEPTION_DECIDE)
+  approveException(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(competitionReasonSchema)) body: { reason: string },
+  ): Promise<RuleExceptionItem> {
+    return this.exceptions.decide(auth, id, 'approve', body.reason);
+  }
+
+  @Post('admin/rule-exceptions/:id/reject')
+  @HttpCode(200)
+  @RequirePermissions(Permission.RULE_EXCEPTION_DECIDE)
+  rejectException(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(competitionReasonSchema)) body: { reason: string },
+  ): Promise<RuleExceptionItem> {
+    return this.exceptions.decide(auth, id, 'reject', body.reason);
+  }
+
+  /** Recovery: queue every failed rule-change notice again. */
+  @Post('admin/rule-exceptions/:id/notices/resend')
+  @HttpCode(200)
+  @RequirePermissions(Permission.RULE_EXCEPTION_DECIDE)
+  resendNotices(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(competitionReasonSchema)) body: { reason: string },
+  ): Promise<RuleExceptionItem> {
+    return this.exceptions.resendFailedNotices(auth, id, body.reason);
+  }
+
+  /** Recovery: waive one failed notice with a reason (for example a disabled account). */
+  @Post('admin/rule-exceptions/:id/notices/:noticeId/waive')
+  @HttpCode(200)
+  @RequirePermissions(Permission.RULE_EXCEPTION_DECIDE)
+  waiveNotice(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('noticeId', ParseUUIDPipe) noticeId: string,
+    @Body(new ZodPipe(competitionReasonSchema)) body: { reason: string },
+  ): Promise<RuleExceptionItem> {
+    return this.exceptions.waiveNotice(auth, id, noticeId, body.reason);
   }
 }

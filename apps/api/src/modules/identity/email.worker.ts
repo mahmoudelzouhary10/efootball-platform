@@ -11,6 +11,7 @@ import {
   mfaResetCancelEmail,
   mfaResetConfirmEmail,
   passwordResetEmail,
+  competitionNoticeEmail,
   securityNoticeEmail,
   verificationEmail,
 } from '../mail/templates';
@@ -114,6 +115,14 @@ export class EmailWorker implements OnModuleInit {
       }
       case 'security_notice':
         return securityNoticeEmail(user.email, user.username, data.notice, this.cfg.APP_PUBLIC_URL);
+      case 'competition_notice':
+        if (user.status !== 'active') return null;
+        return competitionNoticeEmail(
+          user.email,
+          user.username,
+          data.notice,
+          this.cfg.APP_PUBLIC_URL,
+        );
       default:
         this.logger.error(`Unknown email kind: ${(data as { kind: string }).kind}`);
         return null;

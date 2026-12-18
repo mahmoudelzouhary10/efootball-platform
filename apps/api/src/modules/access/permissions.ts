@@ -32,6 +32,8 @@ export const Permission = {
   COMPETITION_MANAGE: 'competition.manage',
   /** Approve the capacity of Official or larger events before publishing (§13.1). Owner only. */
   COMPETITION_CAPACITY_REVIEW: 'competition.capacity.review',
+  /** Approve or reject a critical rule change after the freeze (matrix §4: owner, admin, reviewer). */
+  RULE_EXCEPTION_DECIDE: 'rule_exception.decide',
 } as const;
 
 export type Permission = (typeof Permission)[keyof typeof Permission];
@@ -53,6 +55,7 @@ export const ROLE_PERMISSIONS: Record<PlatformRole, readonly Permission[]> = {
     Permission.ORGANIZER_APPLICATION_REVIEW,
     Permission.DISPUTE_ESCALATION_RESOLVE,
     Permission.GAME_ID_REVIEW,
+    Permission.RULE_EXCEPTION_DECIDE,
   ],
 };
 
