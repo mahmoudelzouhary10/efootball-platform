@@ -85,6 +85,13 @@
       "when": 1797435513059,
       "tag": "0011_organizers",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797556543523,
+      "tag": "0012_competitions",
+      "breakpoints": true
     }
   ]
 }

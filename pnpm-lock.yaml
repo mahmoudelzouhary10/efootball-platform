@@ -20,6 +20,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@efp/competition-engine':
+        specifier: workspace:*
+        version: link:../../packages/competition-engine
       '@efp/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

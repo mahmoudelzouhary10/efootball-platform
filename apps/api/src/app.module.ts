@@ -19,6 +19,7 @@ import { IdentityModule } from './modules/identity/identity.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { MailModule } from './modules/mail/mail.module';
 import { OrganizersModule } from './modules/organizers/organizers.module';
+import { CompetitionsModule } from './modules/competitions/competitions.module';
 import { VerificationModule } from './modules/verification/verification.module';
 import { ClansModule } from './modules/clans/clans.module';
 import { MediaModule } from './modules/media/media.module';
@@ -52,6 +53,7 @@ class CoreModule {}
     ClansModule,
     VerificationModule,
     OrganizersModule,
+    CompetitionsModule,
   ],
   controllers: [HealthController],
   providers: [

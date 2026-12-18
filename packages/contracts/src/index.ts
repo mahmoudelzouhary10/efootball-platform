@@ -6,3 +6,4 @@ export * from './players';
 export * from './security';
 export * from './verification';
 export * from './organizers';
+export * from './competitions';

@@ -15,7 +15,7 @@ Requirements: Node 22.12+, pnpm 10, Docker (for Postgres, Redis and Mailpit).
 docker compose up -d
 pnpm install
 cp apps/api/.env.example apps/api/.env
-pnpm --filter @efp/contracts build
+pnpm --filter @efp/contracts --filter @efp/competition-engine build
 pnpm --filter @efp/api db:migrate:dev
 pnpm --filter @efp/api dev        # http://localhost:4000/api/v1/health
 pnpm --filter @efp/web dev        # http://localhost:3000

@@ -6,22 +6,27 @@
 - **Stage:** **Phase 02 complete on `main`.** P02-01 to P02-05 merged at `1c6cd8c` (PR #2, O-124); **P02-06 merged at `a9a80f2` (PR #4, 17 Dec 2026, owner's conditional approval, every condition checked first).** CI passed on `main` (`check` and `docker-dev-env`, e2e 83/83). Not deployed.
   - **Game ID privacy merged at `c9e71e7` (PR #5, 18 Dec 2026, owner's conditional approval, every condition checked first).** Public profiles and rosters show the verification status only. See `integration/game-id-privacy.md`.
   - **Phase 03 decisions approved 18 Dec 2026:** O-16 B, O-13 C (player-only score authority), O-9 B, and the plan's section 13 (pilot caps, roster lock, ranking and sporting playoffs). The **Phase 03 plan** (`roadmap/phase-03-plan.md`) is approved in direction with the owner's corrections. **Only P03-01 (the pure competition-engine package) is authorized**; every implementation PR needs the owner's approval before merging, and P03-02 needs its own authorization.
-  - **Phase 03 plan merged at `7f96853` (PR #6, documentation only, 18 Dec 2026).** **P03-01** (the pure `@efp/competition-engine` package) is on `feat/p03-01-competition-engine`, in its own draft PR, **not merged**. P03-02 is not started and needs its own authorization. See `integration/p03-01.md`.
+  - **Phase 03 plan merged at `7f96853` (PR #6). P03-01 merged at `bec1c42` (PR #7, owner approval of 18 Dec 2026; engineering defaults accepted).** **P03-02** (competitions foundation) is on `feat/p03-02-competitions-foundation`, in its own draft PR, **not merged**. P03-03 is not started.
   - O-1 approved on 17 Dec 2026: Direction D v2 with the owner's corrections, applied on `design/exploration` (`design/d2`, not merged).
   - Draft PR #3 (an earlier tracker update) is left untouched; this branch supersedes its content.
 - **Owner decisions approved on 16 Dec 2026:** O-4 (sequence), O-45 (pg-boss, after the transactional test passed), O-111 with O-40 and O-11 (governance Model A, MFA, owner role), O-8 (roles added progressively), and all 13 Phase 01 tasks.
 
 ## 1. Where things are
 
-| Item                  | Value                                                                                                                                                                                                                                                                          |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Production branch     | `main` at **`7f96853`**: the Phase 03 plan merged on 18 Dec 2026 (PR #6, documentation only; tree equals the tested `d9346c6`). Game ID privacy was `c9e71e7` (PR #5), P02-06 `a9a80f2` (PR #4), P02-01 to P02-05 `1c6cd8c` (PR #2), Phase 01 `c755122` (PR #1). Not deployed. |
-| Implementation branch | `feat/p03-01-competition-engine`, from `7f96853`: P03-01 only (pure package, no API, database, migration or UI). Draft PR, not merged.                                                                                                                                         |
-| Design branch         | `design/exploration`: directions A to D, D v2 and its corrections. Never merged.                                                                                                                                                                                               |
-| Documentation branch  | None open. `docs/phase-03-plan` merged as PR #6.                                                                                                                                                                                                                               |
-| Deployed              | Nothing. No paid service is active.                                                                                                                                                                                                                                            |
+| Item                  | Value                                                                                                                                                                                                                                      |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Production branch     | `main` at **`bec1c42`**: P03-01 merged on 18 Dec 2026 (PR #7). Phase 03 plan `7f96853` (PR #6), Game ID privacy `c9e71e7` (PR #5), P02-06 `a9a80f2` (PR #4), P02-01 to P02-05 `1c6cd8c` (PR #2), Phase 01 `c755122` (PR #1). Not deployed. |
+| Implementation branch | `feat/p03-02-competitions-foundation`, from `bec1c42`: P03-02. Draft PR, not merged.                                                                                                                                                       |
+| Design branch         | `design/exploration`: directions A to D, D v2 and its corrections. Never merged.                                                                                                                                                           |
+| Documentation branch  | None open. `docs/phase-03-plan` merged as PR #6.                                                                                                                                                                                           |
+| Deployed              | Nothing. No paid service is active.                                                                                                                                                                                                        |
 
 ## 2. Verified results
+
+**P03-02, 18 Dec 2026, on `feat/p03-02-competitions-foundation` (local, real Postgres 16 + Redis):** format, typecheck, drizzle check pass; API 334 / 334 (29 files; 18 new in `competitions.int`), contracts 25 / 25, engine 98 / 98, web unit 15 / 15. GitHub CI on the PR head runs e2e.
+
+- **Built:** migration `0012_competitions` (competitions, insert-only rule versions with a gap-free sequence and the frozen-critical-change trigger, rule exceptions, competition staff with the organizer-is-never-staff trigger, immutable identity columns, O-122 and lifecycle CHECKs); `competitions` module (create, update, new rule version, publish, cancel, staff appoint/revoke, owner capacity review); caps and the projected schedule through `@efp/competition-engine`; audit rows in the same transaction; permissions `competition.manage` (admin) and `competition.capacity.review` (owner only).
+- **Follow-ups inside the plan (not blockers):** the entrant ↔ staff conflict check lands with entries (P03-04/05); the exception approval flow is P03-03 (the table and the database rule exist).
 
 **P03-01, 18 Dec 2026, on `feat/p03-01-competition-engine` (local; GitHub CI on the PR head is the full check):** `@efp/competition-engine` 98 / 98 tests in 8 files; typecheck and build pass. Nothing else changed (the lockfile adds the new workspace package). Worked outputs in `integration/p03-01.md`.
 
@@ -175,7 +180,7 @@ Not verified here: the CI `docker-dev-env` job (no Docker in this workspace), Li
 
 ## 7. Next recommended action
 
-1. The owner reviews the P03-01 draft PR (`integration/p03-01.md`). No merge and no P03-02 without the owner's approval.
+1. The owner reviews the P03-02 draft PR. No merge and no P03-03 without the owner's approval.
 2. The owner decides the pending proposals (O-123, O-125 to O-128) and confirms O-18 and O-106.
 3. Each later Phase 03 PR starts only with the owner's explicit approval, as in the plan §10.
 

@@ -53,7 +53,7 @@ results, open issues. The next session, human or agent, starts there.
 ```bash
 docker compose up -d                       # postgres, redis, mailpit
 pnpm install
-pnpm --filter @efp/contracts build
+pnpm --filter @efp/contracts --filter @efp/competition-engine build
 pnpm --filter @efp/api db:migrate:dev
 pnpm --filter @efp/api dev                 # API on :4000 (runs the job workers too)
 pnpm --filter @efp/web dev                 # web on :3000
