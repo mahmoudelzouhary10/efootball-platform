@@ -33,6 +33,18 @@ type MembershipRow = typeof clanMemberships.$inferSelect;
  * 3. write; the partial unique indexes reject anything that slipped through
  *    (a player joining two clans at once, two leaders, duplicate pending invites).
  */
+export interface MembershipEndedEvent {
+  membershipId: string;
+  clanId: string;
+  playerProfileId: string;
+  kind: 'left' | 'kicked';
+  byUserId: string;
+  reason: string | null;
+  at: Date;
+}
+
+export type MembershipEndedHook = (tx: Tx, event: MembershipEndedEvent) => Promise<void>;
+
 @Injectable()
 export class ClanMembershipService {
   constructor(
@@ -267,7 +279,28 @@ export class ClanMembershipService {
     });
   }
 
-  async kick(auth: AuthContext, tag: string, username: string, meta: RequestMeta): Promise<void> {
+  /**
+   * Hooks run inside the transaction that ends a membership (leave or kick), after the
+   * membership row is closed. Other modules (competitions, O-9) register here, so this module
+   * never depends on them. A hook may refuse by throwing; the whole change then rolls back.
+   */
+  private readonly endedHooks: MembershipEndedHook[] = [];
+
+  onMembershipEnded(hook: MembershipEndedHook): void {
+    this.endedHooks.push(hook);
+  }
+
+  private async membershipEnded(tx: Tx, event: MembershipEndedEvent): Promise<void> {
+    for (const hook of this.endedHooks) await hook(tx, event);
+  }
+
+  async kick(
+    auth: AuthContext,
+    tag: string,
+    username: string,
+    meta: RequestMeta,
+    reason: string | null = null,
+  ): Promise<void> {
     const actor = await this.players.requireProfile(auth.userId);
     const target = await this.requireTarget(username, actor);
     await this.run(async (tx) => {
@@ -276,13 +309,24 @@ export class ClanMembershipService {
       const membership = await activeMembership(tx, clan.id, target.id);
       if (!membership) throw notInClan();
       if (!ClanPolicy.canKick(actorRole, membership.role)) throw AppError.forbidden();
+      const at = this.clock.now();
       await tx
         .update(clanMemberships)
-        .set({ leftAt: this.clock.now(), leaveReason: 'kicked' })
+        .set({ leftAt: at, leaveReason: 'kicked' })
         .where(eq(clanMemberships.id, membership.id));
+      await this.membershipEnded(tx, {
+        membershipId: membership.id,
+        clanId: clan.id,
+        playerProfileId: target.id,
+        kind: 'kicked',
+        byUserId: auth.userId,
+        reason,
+        at,
+      });
       await this.log(tx, auth, 'clan.kick', clan.id, meta, {
         playerId: target.id,
         role: membership.role,
+        ...(reason ? { reason } : {}),
       });
     });
   }
@@ -331,10 +375,20 @@ export class ClanMembershipService {
           'Transfer leadership before leaving',
         );
       }
+      const at = this.clock.now();
       await tx
         .update(clanMemberships)
-        .set({ leftAt: this.clock.now(), leaveReason: 'left' })
+        .set({ leftAt: at, leaveReason: 'left' })
         .where(eq(clanMemberships.id, membership.id));
+      await this.membershipEnded(tx, {
+        membershipId: membership.id,
+        clanId: clan.id,
+        playerProfileId: me.id,
+        kind: 'left',
+        byUserId: auth.userId,
+        reason: null,
+        at,
+      });
       await this.log(tx, auth, 'clan.leave', clan.id, meta, {});
     });
   }

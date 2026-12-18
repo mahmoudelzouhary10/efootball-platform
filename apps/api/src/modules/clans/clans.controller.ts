@@ -27,6 +27,7 @@ import {
   transferLeadershipSchema,
   UpdateClanInput,
   updateClanSchema,
+  kickMemberSchema,
 } from '@efp/contracts';
 import type { Request } from 'express';
 import { z } from 'zod';
@@ -231,8 +232,15 @@ export class ClansController {
     @Param('tag') tag: string,
     @Param('username') username: string,
     @Req() req: Request,
+    @Body(new ZodPipe(kickMemberSchema)) body: { reason?: string },
   ): Promise<void> {
-    return this.membership.kick(auth, tagParam(tag), username, requestMeta(req));
+    return this.membership.kick(
+      auth,
+      tagParam(tag),
+      username,
+      requestMeta(req),
+      body.reason ?? null,
+    );
   }
 
   @Post('clans/:tag/transfer-leadership')

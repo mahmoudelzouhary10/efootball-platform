@@ -12,8 +12,13 @@ import { Clock } from '../../common/clock';
 import { AppError } from '../../common/errors/app-error';
 import { DB, Database, DbExecutor, Tx, uniqueViolationConstraint } from '../../db/db.module';
 import {
+  clanMemberships,
+  clans,
   competitions,
   competitionStaff,
+  entryClanSnapshots,
+  entryRosterDepartures,
+  entryRosterMembers,
   CompetitionStatusValue,
   entries,
   playerProfiles,
@@ -26,6 +31,7 @@ import { CompetitionNotice, Jobs } from '../jobs/job-definitions';
 import { JobsService } from '../jobs/jobs.service';
 import { PlayersService } from '../players/players.service';
 import { CompetitionService } from './competition.service';
+import { rostersOf } from './roster.queries';
 
 type Competition = typeof competitions.$inferSelect;
 type Entry = typeof entries.$inferSelect;
@@ -291,6 +297,7 @@ export class EntryService {
           version: entry.version + 1,
         })
         .where(eq(entries.id, entry.id));
+      await this.entryEnded(tx, entry, `Entry rejected: ${reason}`);
       await this.notifyEntry(tx, entry, c, {
         type: 'entry_rejected',
         competitionName: c.name,
@@ -305,7 +312,30 @@ export class EntryService {
     return this.manageItem(entryId);
   }
 
+  private entryEndedHook?: (tx: Tx, e: Entry, reason: string) => Promise<void>;
+
+  /** ClanEntryService releases a clan entry's unlocked roster when the entry ends. */
+  onEntryEnded(hook: NonNullable<EntryService['entryEndedHook']>): void {
+    this.entryEndedHook = hook;
+  }
+
+  /** Module-internal: the entry left the active statuses (withdrawn or rejected). */
+  async entryEnded(tx: Tx, e: Entry, reason: string): Promise<void> {
+    if (e.entrantType === 'clan') await this.entryEndedHook?.(tx, e, reason);
+  }
+
   /** registration_open → registration_closed, at or after the published closing time. */
+  private registrationClosedHook?: (
+    tx: Tx,
+    c: Competition,
+    actorUserId: string,
+  ) => Promise<Record<string, number> | null>;
+
+  /** ClanEntryService locks clan rosters in the same transaction as the close. */
+  onRegistrationClosed(hook: NonNullable<EntryService['registrationClosedHook']>): void {
+    this.registrationClosedHook = hook;
+  }
+
   async closeRegistration(auth: AuthContext, slug: string, version: number) {
     const id = await this.db.transaction(async (tx) => {
       const { c, actor } = await this.competitionsSvc.lockForChange(auth, slug, tx, [...MANAGERS]);
@@ -323,9 +353,12 @@ export class EntryService {
         .update(competitions)
         .set({ status: 'registration_closed', version: c.version + 1, updatedAt: now })
         .where(eq(competitions.id, c.id));
+      // Clan rosters lock here unless the rules publish a later lock time (plan §13.2).
+      const rosterLock = await this.registrationClosedHook?.(tx, c, auth.userId);
       await this.record(tx, auth.userId, c, 'competition.registration_closed', {
         actor,
         confirmed: c.confirmedCount,
+        ...(rosterLock ? { rosters: rosterLock } : {}),
       });
       return c.id;
     });
@@ -426,6 +459,7 @@ export class EntryService {
             version: e.version + 1,
           })
           .where(eq(entries.id, e.id));
+        await this.entryEnded(tx, e, 'Entry withdrawn: did not check in');
         await this.notifyEntry(tx, e, c, {
           type: 'entry_withdrawn_no_check_in',
           competitionName: c.name,
@@ -525,12 +559,46 @@ export class EntryService {
 
   /** User ids of everyone with an active entry (for rule-change notices). */
   async activeEntrantUserIds(competitionId: string, executor: DbExecutor): Promise<string[]> {
-    const rows = await executor
+    const players = await executor
       .select({ userId: playerProfiles.userId })
       .from(entries)
       .innerJoin(playerProfiles, eq(playerProfiles.id, entries.playerProfileId))
       .where(and(eq(entries.competitionId, competitionId), inArray(entries.status, ACTIVE_ENTRY)));
-    return rows.map((r) => r.userId);
+    // Clan entries: every roster member still on the roster and not departed, plus the clan's
+    // leader and co-leaders.
+    const rostered = await executor
+      .select({ userId: playerProfiles.userId })
+      .from(entryRosterMembers)
+      .innerJoin(entries, eq(entries.id, entryRosterMembers.entryId))
+      .innerJoin(playerProfiles, eq(playerProfiles.id, entryRosterMembers.playerProfileId))
+      .leftJoin(
+        entryRosterDepartures,
+        eq(entryRosterDepartures.rosterMemberId, entryRosterMembers.id),
+      )
+      .where(
+        and(
+          eq(entries.competitionId, competitionId),
+          inArray(entries.status, ACTIVE_ENTRY),
+          isNull(entryRosterMembers.removedAt),
+          isNull(entryRosterDepartures.id),
+        ),
+      );
+    const officials = await executor
+      .select({ userId: playerProfiles.userId })
+      .from(entries)
+      .innerJoin(
+        clanMemberships,
+        and(eq(clanMemberships.clanId, entries.clanId), isNull(clanMemberships.leftAt)),
+      )
+      .innerJoin(playerProfiles, eq(playerProfiles.id, clanMemberships.playerId))
+      .where(
+        and(
+          eq(entries.competitionId, competitionId),
+          inArray(entries.status, ACTIVE_ENTRY),
+          inArray(clanMemberships.role, ['leader', 'co_leader']),
+        ),
+      );
+    return [...new Set([...players, ...rostered, ...officials].map((r) => r.userId))];
   }
 
   /**
@@ -559,6 +627,8 @@ export class EntryService {
     for (const e of queue) {
       if (confirmed >= capacity) break;
       if (checkedInOnly && !e.checkedInAt) continue;
+      // A clan entry below its roster minimum is not given a place automatically (plan §7).
+      if (e.rosterState === 'incomplete') continue;
       const problem = await this.ineligibleEntry(tx, c, e);
       if (problem) {
         await tx
@@ -570,6 +640,7 @@ export class EntryService {
             version: e.version + 1,
           })
           .where(eq(entries.id, e.id));
+        await this.entryEnded(tx, e, `Entry rejected: no longer eligible: ${problem.reason}`);
         await this.notifyEntry(tx, e, c, {
           type: 'entry_rejected',
           competitionName: c.name,
@@ -626,7 +697,8 @@ export class EntryService {
   // ── helpers ────────────────────────────────────────────────────────────────
 
   /** Why this person cannot hold a place now, or null. */
-  private async ineligible(
+  /** Module-internal (used by ClanEntryService). */
+  async ineligible(
     tx: DbExecutor,
     c: Competition,
     userId: string,
@@ -676,7 +748,25 @@ export class EntryService {
     return null;
   }
 
-  private async ineligibleEntry(tx: DbExecutor, c: Competition, e: Entry) {
+  /** Module-internal (used by ClanEntryService). */
+  async ineligibleEntry(
+    tx: DbExecutor,
+    c: Competition,
+    e: Entry,
+  ): Promise<{ reason: string; error: AppError } | null> {
+    if (e.entrantType === 'clan') {
+      const [clan] = await tx
+        .select({ status: clans.status })
+        .from(clans)
+        .where(eq(clans.id, e.clanId!));
+      if (!clan || clan.status !== 'active') {
+        return {
+          reason: 'the clan is not active',
+          error: AppError.forbidden('The clan is not active'),
+        };
+      }
+      return null;
+    }
     const [p] = await tx
       .select({ userId: playerProfiles.userId, verifiedAt: playerProfiles.gameIdVerifiedAt })
       .from(playerProfiles)
@@ -684,7 +774,8 @@ export class EntryService {
     return this.ineligible(tx, c, p!.userId, p!.verifiedAt);
   }
 
-  private async nextSeq(tx: Tx, competitionId: string): Promise<number> {
+  /** Module-internal (used by ClanEntryService). */
+  async nextSeq(tx: Tx, competitionId: string): Promise<number> {
     const [row] = await tx
       .select({ n: max(entries.waitlistSeq) })
       .from(entries)
@@ -709,7 +800,8 @@ export class EntryService {
     return row.e;
   }
 
-  private async lockEntry(tx: Tx, competitionId: string, entryId: string): Promise<Entry> {
+  /** Module-internal (used by ClanEntryService). */
+  async lockEntry(tx: Tx, competitionId: string, entryId: string): Promise<Entry> {
     const [e] = await tx
       .select()
       .from(entries)
@@ -719,24 +811,37 @@ export class EntryService {
     return e;
   }
 
-  private async notifyEntry(
-    tx: Tx,
-    e: Entry,
-    _c: Competition,
-    notice: CompetitionNotice,
-  ): Promise<void> {
-    const [p] = await tx
-      .select({ userId: playerProfiles.userId })
-      .from(playerProfiles)
-      .where(eq(playerProfiles.id, e.playerProfileId!));
-    await this.jobs.enqueue(
-      Jobs.email,
-      { kind: 'competition_notice', userId: p!.userId, notice },
-      { tx },
-    );
+  /** Module-internal (used by ClanEntryService). */
+  async notifyEntry(tx: Tx, e: Entry, _c: Competition, notice: CompetitionNotice): Promise<void> {
+    // A clan entry is told through its leader and co-leaders.
+    const recipients =
+      e.entrantType === 'clan'
+        ? await tx
+            .select({ userId: playerProfiles.userId })
+            .from(clanMemberships)
+            .innerJoin(playerProfiles, eq(playerProfiles.id, clanMemberships.playerId))
+            .where(
+              and(
+                eq(clanMemberships.clanId, e.clanId!),
+                isNull(clanMemberships.leftAt),
+                inArray(clanMemberships.role, ['leader', 'co_leader']),
+              ),
+            )
+        : await tx
+            .select({ userId: playerProfiles.userId })
+            .from(playerProfiles)
+            .where(eq(playerProfiles.id, e.playerProfileId!));
+    for (const r of recipients) {
+      await this.jobs.enqueue(
+        Jobs.email,
+        { kind: 'competition_notice', userId: r.userId, notice },
+        { tx },
+      );
+    }
   }
 
-  private async record(
+  /** Module-internal (used by ClanEntryService). */
+  async record(
     tx: Tx,
     actorUserId: string | null,
     c: Competition,
@@ -754,12 +859,24 @@ export class EntryService {
     where: ReturnType<typeof and>,
   ): Promise<ManageEntryItem[]> {
     const rows = await executor
-      .select({ e: entries, p: playerProfiles, username: users.username })
+      .select({
+        e: entries,
+        p: playerProfiles,
+        username: users.username,
+        clan: { name: clans.name, tag: clans.tag },
+        snapshot: entryClanSnapshots,
+      })
       .from(entries)
-      .innerJoin(playerProfiles, eq(playerProfiles.id, entries.playerProfileId))
-      .innerJoin(users, eq(users.id, playerProfiles.userId))
+      .leftJoin(playerProfiles, eq(playerProfiles.id, entries.playerProfileId))
+      .leftJoin(users, eq(users.id, playerProfiles.userId))
+      .leftJoin(clans, eq(clans.id, entries.clanId))
+      .leftJoin(entryClanSnapshots, eq(entryClanSnapshots.entryId, entries.id))
       .where(where)
       .orderBy(asc(entries.registeredAt), asc(entries.id));
+    const rosters = await rostersOf(
+      executor,
+      rows.filter((r) => r.e.entrantType === 'clan').map((r) => r.e.id),
+    );
     const waiting = rows
       .filter((r) => r.e.status === 'waitlisted')
       .sort((a, b) => a.e.waitlistSeq! - b.e.waitlistSeq!)
@@ -768,21 +885,36 @@ export class EntryService {
       ...rows.filter((r) => r.e.status !== 'waitlisted'),
       ...waiting.map((id) => rows.find((r) => r.e.id === id)!),
     ];
-    return ordered.map(({ e, p, username }) => ({
+    return ordered.map(({ e, p, username, clan, snapshot }) => ({
       id: e.id,
       status: e.status,
       waitlistPosition: e.status === 'waitlisted' ? waiting.indexOf(e.id) + 1 : null,
-      player: {
-        username,
-        displayName: p.displayName,
-        countryCode: p.countryCode,
-        gameIdVerified: p.gameIdVerifiedAt !== null,
-      },
+      player:
+        p && username
+          ? {
+              username,
+              displayName: p.displayName,
+              countryCode: p.countryCode,
+              gameIdVerified: p.gameIdVerifiedAt !== null,
+            }
+          : null,
+      // O-6: after the lock, the clan as it was at the lock.
+      clan: snapshot
+        ? { name: snapshot.clanName, tag: snapshot.clanTag }
+        : clan?.name
+          ? { name: clan.name, tag: clan.tag }
+          : null,
+      rosterState: e.rosterState,
+      roster: e.entrantType === 'clan' ? (rosters.get(e.id) ?? []) : null,
       registeredAt: e.registeredAt.toISOString(),
       checkedInAt: e.checkedInAt?.toISOString() ?? null,
       decisionReason: e.decisionReason,
       withdrawReason: e.withdrawReason,
     }));
+  }
+
+  async manageItemById(entryId: string): Promise<ManageEntryItem> {
+    return this.manageItem(entryId);
   }
 
   private async manageItem(entryId: string): Promise<ManageEntryItem> {
@@ -811,6 +943,9 @@ function toPublic(i: ManageEntryItem): EntryItem {
     status: i.status,
     waitlistPosition: i.waitlistPosition,
     player: i.player,
+    clan: i.clan,
+    rosterState: i.rosterState,
+    roster: i.roster,
     registeredAt: i.registeredAt,
     checkedInAt: i.checkedInAt,
   };

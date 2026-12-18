@@ -1346,6 +1346,8 @@ export const entries = pgTable(
       onDelete: 'set null',
     }),
     checkInNote: text('check_in_note'),
+    /** Clan entries (P03-05): editable before the lock, incomplete if below the minimum at lock. */
+    rosterState: text('roster_state').$type<'editable' | 'incomplete' | 'locked'>(),
     version: integer('version').notNull().default(1),
   },
   (t) => [
@@ -1368,6 +1370,10 @@ export const entries = pgTable(
       sql`${t.status} NOT IN ('rejected', 'disqualified') OR ${t.decisionReason} IS NOT NULL`,
     ),
     check('ck_entry_version', sql`${t.version} >= 1`),
+    check(
+      'ck_entry_roster_state',
+      sql`(${t.entrantType} = 'clan') = (${t.rosterState} IS NOT NULL) AND (${t.rosterState} IS NULL OR ${t.rosterState} IN ('editable', 'incomplete', 'locked'))`,
+    ),
     // One active entry per player and per clan in a competition (plan §1.2).
     uniqueIndex('uq_entry_player_active')
       .on(t.competitionId, t.playerProfileId)
@@ -1377,6 +1383,121 @@ export const entries = pgTable(
       .where(sql`${t.status} IN ('pending', 'confirmed', 'waitlisted')`),
     uniqueIndex('uq_entry_waitlist_seq').on(t.competitionId, t.waitlistSeq),
     index('ix_entry_competition').on(t.competitionId, t.status),
+  ],
+);
+
+/**
+ * Competition rosters of clan entries (P03-05; plan §1.1, §7). One player sits on at most one
+ * roster per competition; the row is kept after a departure, so the block holds (O-9). After the
+ * lock the snapshot columns never change (trigger); departures are recorded separately.
+ */
+export const entryRosterMembers = pgTable(
+  'entry_roster_members',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    entryId: uuid('entry_id')
+      .notNull()
+      .references(() => entries.id, { onDelete: 'cascade' }),
+    competitionId: uuid('competition_id')
+      .notNull()
+      .references(() => competitions.id, { onDelete: 'cascade' }),
+    playerProfileId: uuid('player_profile_id')
+      .notNull()
+      .references(() => playerProfiles.id, { onDelete: 'restrict' }),
+    addedBy: uuid('added_by').references(() => users.id, { onDelete: 'set null' }),
+    addedAt: timestamp('added_at', { withTimezone: true }).notNull(),
+    removedAt: timestamp('removed_at', { withTimezone: true }),
+    removedBy: uuid('removed_by').references(() => users.id, { onDelete: 'set null' }),
+    removalReason: text('removal_reason'),
+    /** Added after the lock under the published substitution rule (visible, audited). */
+    lateAddition: boolean('late_addition').notNull().default(false),
+    lateAdditionReason: text('late_addition_reason'),
+    lockedAt: timestamp('locked_at', { withTimezone: true }),
+    clanRoleAtLock: text('clan_role_at_lock').$type<'leader' | 'co_leader' | 'member'>(),
+    displayNameAtLock: text('display_name_at_lock'),
+    /** Verification status only, never the Game ID (Game ID privacy). */
+    gameIdVerifiedAtLock: boolean('game_id_verified_at_lock'),
+  },
+  (t) => [
+    uniqueIndex('uq_roster_player_competition')
+      .on(t.competitionId, t.playerProfileId)
+      .where(sql`${t.removedAt} IS NULL`),
+    index('ix_roster_entry').on(t.entryId),
+    check(
+      'ck_roster_removed',
+      sql`(${t.removedAt} IS NULL) = (${t.removalReason} IS NULL) AND (${t.removedAt} IS NULL OR ${t.lockedAt} IS NULL)`,
+    ),
+    check(
+      'ck_roster_snapshot',
+      sql`(${t.lockedAt} IS NULL) = (${t.clanRoleAtLock} IS NULL AND ${t.displayNameAtLock} IS NULL AND ${t.gameIdVerifiedAtLock} IS NULL)`,
+    ),
+    check('ck_roster_late', sql`${t.lateAddition} = (${t.lateAdditionReason} IS NOT NULL)`),
+    check('ck_roster_late_locked', sql`NOT ${t.lateAddition} OR ${t.lockedAt} IS NOT NULL`),
+  ],
+);
+
+/** O-6: the clan's identity as it was at the lock. */
+export const entryClanSnapshots = pgTable('entry_clan_snapshots', {
+  entryId: uuid('entry_id')
+    .primaryKey()
+    .references(() => entries.id, { onDelete: 'cascade' }),
+  clanName: text('clan_name').notNull(),
+  clanTag: text('clan_tag').notNull(),
+  logoMediaId: uuid('logo_media_id').references(() => media.id, { onDelete: 'set null' }),
+  takenAt: timestamp('taken_at', { withTimezone: true }).notNull(),
+});
+
+/** O-9: a departure after the lock; the snapshot itself is never edited. Insert-only. */
+export const entryRosterDepartures = pgTable(
+  'entry_roster_departures',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    rosterMemberId: uuid('roster_member_id')
+      .notNull()
+      .references(() => entryRosterMembers.id, { onDelete: 'cascade' }),
+    departedAt: timestamp('departed_at', { withTimezone: true }).notNull(),
+    kind: text('kind').$type<'left' | 'kicked'>().notNull(),
+    kickedBy: uuid('kicked_by').references(() => users.id, { onDelete: 'set null' }),
+    kickReason: text('kick_reason'),
+    clanMembershipId: uuid('clan_membership_id').references(() => clanMemberships.id, {
+      onDelete: 'set null',
+    }),
+  },
+  (t) => [
+    uniqueIndex('uq_departure_member').on(t.rosterMemberId),
+    check('ck_departure_kind', sql`${t.kind} IN ('left', 'kicked')`),
+    check('ck_departure_kick_reason', sql`${t.kind} <> 'kicked' OR ${t.kickReason} IS NOT NULL`),
+  ],
+);
+
+/** O-13: one named captain per clan entry, appointed and revoked by the leader. */
+export const entryCaptains = pgTable(
+  'entry_captains',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    entryId: uuid('entry_id')
+      .notNull()
+      .references(() => entries.id, { onDelete: 'cascade' }),
+    rosterMemberId: uuid('roster_member_id')
+      .notNull()
+      .references(() => entryRosterMembers.id, { onDelete: 'cascade' }),
+    appointedBy: uuid('appointed_by').references(() => users.id, { onDelete: 'set null' }),
+    appointedAt: timestamp('appointed_at', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    revokedBy: uuid('revoked_by').references(() => users.id, { onDelete: 'set null' }),
+    revokeReason: text('revoke_reason').$type<
+      'leader_revoked' | 'departed' | 'removed_from_roster' | 'competition_ended'
+    >(),
+  },
+  (t) => [
+    uniqueIndex('uq_captain_active')
+      .on(t.entryId)
+      .where(sql`${t.revokedAt} IS NULL`),
+    check('ck_captain_revoke', sql`(${t.revokedAt} IS NULL) = (${t.revokeReason} IS NULL)`),
+    check(
+      'ck_captain_revoke_reason',
+      sql`${t.revokeReason} IS NULL OR ${t.revokeReason} IN ('leader_revoked', 'departed', 'removed_from_roster', 'competition_ended')`,
+    ),
   ],
 );
 
