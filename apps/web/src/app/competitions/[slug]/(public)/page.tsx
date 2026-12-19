@@ -317,7 +317,9 @@ function panelState(
       const opponentSrc = f.home === entry.id ? f.awaySource : f.homeSource;
       const opponentId = f.home === entry.id ? f.away : f.home;
       const opponent = opponentId
-        ? (names.get(opponentId)?.name ?? draw!.entrants.find((e) => e.entryId === opponentId)?.name ?? '')
+        ? (names.get(opponentId)?.name ??
+          draw!.entrants.find((e) => e.entryId === opponentId)?.name ??
+          '')
         : sourceText(opponentSrc, fixtureById, stageById);
       return {
         ...common,
