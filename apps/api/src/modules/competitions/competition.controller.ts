@@ -22,6 +22,8 @@ import {
   runDrawSchema,
   RunDrawInput,
   CompetitionDrawResponse,
+  CompetitionPreviewResponse,
+  ParticipationResponse,
   CompetitionStandingsResponse,
   RedrawRequestItem,
   registerClanSchema,
@@ -81,12 +83,31 @@ export class CompetitionController {
     return this.competitions.bySlug(slug);
   }
 
+  /** The signed-in viewer's entry, clan and every reason they cannot register now. */
+  @Get('competitions/:slug/participation')
+  participation(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+  ): Promise<ParticipationResponse> {
+    return this.entries.participation(auth, slug);
+  }
+
   @Get('competitions/:slug/manage')
   manage(
     @CurrentAuth() auth: AuthContext,
     @Param('slug') slug: string,
   ): Promise<CompetitionManageResponse> {
     return this.competitions.manageView(auth, slug);
+  }
+
+  /** The creation wizard's live check: projection and capacity review, nothing written. */
+  @Post('competitions/preview')
+  @HttpCode(200)
+  preview(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodPipe(createCompetitionSchema)) body: CreateCompetitionInput,
+  ): Promise<CompetitionPreviewResponse> {
+    return this.competitions.preview(auth, body);
   }
 
   @Post('competitions')

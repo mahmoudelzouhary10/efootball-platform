@@ -4,6 +4,7 @@ import {
   ClipboardCheck,
   KeyRound,
   LifeBuoy,
+  Scale,
   Shield,
   ShieldCheck,
   Trophy,
@@ -114,6 +115,21 @@ export default async function AdminPage() {
         </div>
         <Link href="/admin/organizers" className={buttonClass('secondary')}>
           {t('organizers')}
+        </Link>
+      </Card>
+
+      <Card className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-4">
+          <div className="grid size-12 place-items-center rounded-full bg-surface-3 text-ink-muted">
+            <Scale className="size-6" aria-hidden />
+          </div>
+          <div>
+            <p className="font-semibold">{t('competitionDecisions')}</p>
+            <p className="text-sm text-ink-muted">{t('competitionDecisionsBody')}</p>
+          </div>
+        </div>
+        <Link href="/admin/competitions" className={buttonClass('secondary')}>
+          {t('competitionDecisions')}
         </Link>
       </Card>
 

@@ -5,6 +5,8 @@ import {
   EntryListResponse,
   ErrorCode,
   ManageEntryItem,
+  ParticipationBlocker,
+  ParticipationResponse,
   ManageEntryListResponse,
 } from '@efp/contracts';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, max, or } from 'drizzle-orm';
@@ -30,6 +32,7 @@ import type { AuthContext } from '../identity/session.service';
 import { CompetitionNotice, Jobs } from '../jobs/job-definitions';
 import { JobsService } from '../jobs/jobs.service';
 import { PlayersService } from '../players/players.service';
+import { mediaUrl } from '../media/media.service';
 import { CompetitionService } from './competition.service';
 import { rostersOf } from './roster.queries';
 
@@ -216,6 +219,129 @@ export class EntryService {
       .limit(1);
     if (!row) throw AppError.notFound('You have no entry in this competition');
     return this.manageItem(row.id);
+  }
+
+  /**
+   * The viewer's participation (P03-08): their entry or their clan's, and every reason they
+   * cannot register now, from the same checks the register actions run.
+   */
+  async participation(auth: AuthContext, slug: string): Promise<ParticipationResponse> {
+    const [c] = await this.db.select().from(competitions).where(eq(competitions.slug, slug));
+    if (!c || c.publishedAt === null) throw AppError.notFound();
+    const rules = await this.competitionsSvc.currentRules(c, this.db);
+    const now = this.clock.now();
+    const { approval, waitingList } = rules.registration ?? {
+      approval: 'automatic' as const,
+      waitingList: true,
+    };
+    const state: ParticipationResponse['registration']['state'] =
+      c.status === 'registration_open' &&
+      now >= c.registrationOpensAt &&
+      now < c.registrationClosesAt
+        ? 'open'
+        : ['draft', 'published'].includes(c.status) || now < c.registrationOpensAt
+          ? 'not_open'
+          : 'closed';
+    const full = c.confirmedCount >= (await this.effectiveCapacity(this.db, c));
+    const blockers: ParticipationBlocker[] = [];
+    const block = (code: ParticipationBlocker['code'], message: string) =>
+      blockers.push({ code, message });
+    if (state === 'not_open') block('registration_not_open', 'Registration has not opened yet');
+    if (state === 'closed') block('registration_closed', 'Registration is closed');
+    if (state === 'open' && full && (approval === 'manual' ? false : !waitingList)) {
+      block('full', 'Every place is taken and there is no waiting list');
+    }
+    if (!auth.emailVerified) block('verify_email', 'Confirm your email address first');
+
+    const staffRows = await this.competitionsSvc.activeStaff(c.id, this.db);
+    const canManage =
+      c.organizerUserId === auth.userId ||
+      staffRows.some((st) => st.userId === auth.userId) ||
+      auth.roles.some((r) => r === 'owner' || r === 'admin');
+
+    const [profile] = await this.db
+      .select()
+      .from(playerProfiles)
+      .where(eq(playerProfiles.userId, auth.userId));
+    let entry: ManageEntryItem | null = null;
+    let clan: ParticipationResponse['clan'] = null;
+
+    if (c.entryType === 'individual') {
+      if (!profile) block('no_profile', 'Create your player profile first');
+      else {
+        const [row] = await this.db
+          .select({ id: entries.id })
+          .from(entries)
+          .where(
+            and(
+              eq(entries.competitionId, c.id),
+              eq(entries.playerProfileId, profile.id),
+              inArray(entries.status, ACTIVE_ENTRY),
+            ),
+          );
+        if (row) {
+          entry = await this.manageItem(row.id);
+          block('already_registered', 'You are registered');
+        }
+      }
+      const problem = await this.ineligible(
+        this.db,
+        c,
+        auth.userId,
+        profile ? profile.gameIdVerifiedAt : new Date(0),
+      );
+      if (problem) block(blockerCode(problem.error.code), sentence(problem.reason));
+    } else {
+      const [membership] = profile
+        ? await this.db
+            .select({ m: clanMemberships, clan: clans })
+            .from(clanMemberships)
+            .innerJoin(clans, eq(clans.id, clanMemberships.clanId))
+            .where(and(eq(clanMemberships.playerId, profile.id), isNull(clanMemberships.leftAt)))
+        : [];
+      if (!profile) block('no_profile', 'Create your player profile first');
+      else if (!membership) block('no_clan', 'Join a clan first: clans enter this competition');
+      else {
+        const [row] = await this.db
+          .select({ id: entries.id })
+          .from(entries)
+          .where(
+            and(
+              eq(entries.competitionId, c.id),
+              eq(entries.clanId, membership.clan.id),
+              inArray(entries.status, ACTIVE_ENTRY),
+            ),
+          );
+        const clanEntry = row ? await this.manageItem(row.id) : null;
+        const mine = clanEntry?.roster?.find((m) => m.username === auth.username) ?? null;
+        clan = {
+          tag: membership.clan.tag,
+          name: membership.clan.name,
+          logoUrl: mediaUrl(membership.clan.logoMediaId),
+          role: membership.m.role,
+          entry: clanEntry,
+          rostered: !!mine && !mine.departed,
+          captain: !!mine?.captain,
+        };
+        if (clanEntry) block('already_registered', 'Your clan is registered');
+        if (membership.m.role === 'member') {
+          block('not_clan_official', 'Only your clan leader or a co-leader can register the clan');
+        }
+        if (membership.clan.status !== 'active') block('clan_inactive', 'Your clan is not active');
+        const problem = await this.ineligible(this.db, c, auth.userId, new Date(0));
+        if (problem) block(blockerCode(problem.error.code), sentence(problem.reason));
+      }
+    }
+    return {
+      signedIn: true,
+      registration: { state, full, waitingList, approval },
+      canRegister: blockers.length === 0,
+      wouldWaitlist: approval === 'automatic' && full && waitingList,
+      blockers,
+      entry,
+      clan,
+      canManage,
+    };
   }
 
   // ── staff ──────────────────────────────────────────────────────────────────
@@ -884,7 +1010,7 @@ export class EntryService {
         e: entries,
         p: playerProfiles,
         username: users.username,
-        clan: { name: clans.name, tag: clans.tag },
+        clan: { name: clans.name, tag: clans.tag, logo: clans.logoMediaId },
         snapshot: entryClanSnapshots,
       })
       .from(entries)
@@ -921,9 +1047,13 @@ export class EntryService {
           : null,
       // O-6: after the lock, the clan as it was at the lock.
       clan: snapshot
-        ? { name: snapshot.clanName, tag: snapshot.clanTag }
+        ? {
+            name: snapshot.clanName,
+            tag: snapshot.clanTag,
+            logoUrl: mediaUrl(snapshot.logoMediaId),
+          }
         : clan?.name
-          ? { name: clan.name, tag: clan.tag }
+          ? { name: clan.name, tag: clan.tag, logoUrl: mediaUrl(clan.logo) }
           : null,
       rosterState: e.rosterState,
       roster: e.entrantType === 'clan' ? (rosters.get(e.id) ?? []) : null,
@@ -971,3 +1101,11 @@ function toPublic(i: ManageEntryItem): EntryItem {
     checkedInAt: i.checkedInAt,
   };
 }
+
+function blockerCode(code: string): ParticipationBlocker['code'] {
+  if (code === ErrorCode.GAME_ID_VERIFICATION_REQUIRED) return 'game_id_unverified';
+  if (code === ErrorCode.COMPETITION_STAFF_CONFLICT) return 'staff_conflict';
+  return 'account_inactive';
+}
+
+const sentence = (reason: string) => reason.charAt(0).toUpperCase() + reason.slice(1);

@@ -291,7 +291,7 @@ export interface EntryItem {
     gameIdVerified: boolean;
   } | null;
   /** Clan entries: after the lock, the identity as it was at the lock (O-6). */
-  clan: { name: string; tag: string } | null;
+  clan: { name: string; tag: string; logoUrl: string | null } | null;
   rosterState: 'editable' | 'incomplete' | 'locked' | null;
   roster: RosterMemberItem[] | null;
   registeredAt: string;
@@ -351,9 +351,19 @@ export interface CompetitionSummary {
   publishedAt: string | null;
 }
 
+export interface RuleHistoryItem {
+  versionNo: number;
+  changelog: string | null;
+  createdAt: string;
+  /** A critical field changed in this version (O-15). */
+  critical: boolean;
+}
+
 export interface CompetitionResponse extends CompetitionSummary {
   version: number;
   rules: { versionNo: number; rules: CompetitionRules; createdAt: string };
+  /** Published versions up to the current one (P03-08: public). */
+  ruleHistory: RuleHistoryItem[];
 }
 
 export interface CompetitionStaffItem {
@@ -376,12 +386,6 @@ export interface CompetitionManageResponse extends CompetitionResponse {
   capacityReview: CapacityReviewState;
   cancelReason: string | null;
   projection: CompetitionScheduleProjection | null;
-  ruleHistory: {
-    versionNo: number;
-    changelog: string | null;
-    createdAt: string;
-    critical: boolean;
-  }[];
   staff: CompetitionStaffItem[];
   ruleExceptions: RuleExceptionItem[];
   canManage: boolean;
@@ -544,4 +548,64 @@ export interface CompetitionStandingsResponse {
     groups: StandingGroupItem[];
   }[];
   results: FixtureResultItem[];
+}
+
+// ── The viewer's participation (P03-08) ───────────────────────────────────
+
+/** Why the viewer cannot register now; `message` is shown as written. */
+export interface ParticipationBlocker {
+  code:
+    | 'sign_in'
+    | 'verify_email'
+    | 'no_profile'
+    | 'game_id_unverified'
+    | 'account_inactive'
+    | 'staff_conflict'
+    | 'registration_not_open'
+    | 'registration_closed'
+    | 'full'
+    | 'no_clan'
+    | 'not_clan_official'
+    | 'clan_inactive'
+    | 'already_registered';
+  message: string;
+}
+
+/**
+ * What the viewer can do in a competition, computed on the server with the same checks as the
+ * actions (the page never decides eligibility itself).
+ */
+export interface ParticipationResponse {
+  signedIn: boolean;
+  registration: {
+    state: 'not_open' | 'open' | 'closed';
+    full: boolean;
+    waitingList: boolean;
+    approval: 'automatic' | 'manual';
+  };
+  canRegister: boolean;
+  /** Registering now would join the waiting list. */
+  wouldWaitlist: boolean;
+  blockers: ParticipationBlocker[];
+  /** Individual competitions: the viewer's entry, if any. */
+  entry: ManageEntryItem | null;
+  /** Clan competitions: the viewer's clan, their role, and the clan's entry. */
+  clan: {
+    tag: string;
+    name: string;
+    logoUrl: string | null;
+    role: 'leader' | 'co_leader' | 'member';
+    entry: ManageEntryItem | null;
+    /** The viewer is on that entry's roster (and not departed). */
+    rostered: boolean;
+    captain: boolean;
+  } | null;
+  /** Staff of this competition (or its organizer) see the manage link. */
+  canManage: boolean;
+}
+
+/** The organizer creation wizard's preview: the same checks as creation, nothing written. */
+export interface CompetitionPreviewResponse {
+  capacityReview: 'not_needed' | 'required';
+  projection: CompetitionScheduleProjection;
 }
