@@ -545,6 +545,10 @@ test('organizer tools: staff, a rule exception after the freeze, check-in; group
 });
 
 test('discovery, empty states and failures', async ({ page }) => {
+  await page.goto('/competitions');
+  await expect(page.getByRole('heading', { level: 1, name: 'Competitions' })).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  await shot(page, `discovery-${test.info().project.name}`);
   await page.goto('/competitions?show=clan');
   await expect(page.getByRole('heading', { level: 1, name: 'Competitions' })).toBeVisible();
   await expectNoHorizontalScroll(page);
@@ -553,7 +557,6 @@ test('discovery, empty states and failures', async ({ page }) => {
   expect((await page.request.get('/competitions/does-not-exist')).status()).toBe(404);
   await page.goto('/competitions/new');
   await expect(page).toHaveURL(/\/login/);
-  await shot(page, `discovery-${test.info().project.name}`);
 });
 
 /** The draw of a fresh draft is not public, and no web route writes results. */

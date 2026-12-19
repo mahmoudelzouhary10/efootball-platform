@@ -1,7 +1,7 @@
 import type { PlayoffItem, StandingGroupItem } from '@efp/contracts';
 import { CircleCheck, Swords } from 'lucide-react';
 import { createTranslator } from '@/lib/copy';
-import { ordinal, type Entrant } from '@/lib/competition';
+import { ordinal, standingPlaces, type Entrant } from '@/lib/competition';
 import { EntrantName, ProvisionalBadge } from './parts';
 import { Chip, cx } from '../ui';
 
@@ -109,12 +109,8 @@ export function StandingsTable({
               </tr>
             </thead>
             <tbody>
-              {group.rows.map((r) => {
-                const place = locked ? (r.finalRank ?? r.position) : r.position;
+              {standingPlaces(group).map(({ row: r, place, shared }) => {
                 const through = qualifiers > 0 && place <= qualifiers;
-                const shared = locked
-                  ? group.rows.filter((x) => (x.finalRank ?? x.position) === place).length > 1
-                  : r.tied;
                 return (
                   <tr
                     key={r.entryId}

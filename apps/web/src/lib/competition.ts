@@ -9,6 +9,8 @@ import type {
   FixtureResultItem,
   FixtureSourceItem,
   StageItem,
+  StandingGroupItem,
+  StandingRowItem,
 } from '@efp/contracts';
 import { createTranslator } from './copy';
 
@@ -159,4 +161,32 @@ export function lookups(draw: CompetitionDrawResponse | null) {
     for (const f of s.fixtures) fixtureById.set(f.id, f);
   }
   return { fixtureById, stageById };
+}
+
+export interface StandingPlace {
+  row: StandingRowItem;
+  /** The place shown: the final rank once the group is locked, else the live position. */
+  place: number;
+  /** Another row shows the same place. */
+  shared: boolean;
+}
+
+/**
+ * Rows in the order they are shown. The API lists rows by table position; once a group is
+ * locked, playoffs may have reordered the places, so the rows follow the final rank (ascending,
+ * shared ranks kept together, table position breaking the display order within a shared rank).
+ */
+export function standingPlaces(group: Pick<StandingGroupItem, 'status' | 'rows'>): StandingPlace[] {
+  const locked = group.status === 'locked';
+  const placeOf = (r: StandingRowItem) => (locked ? (r.finalRank ?? r.position) : r.position);
+  const counts = new Map<number, number>();
+  for (const r of group.rows) counts.set(placeOf(r), (counts.get(placeOf(r)) ?? 0) + 1);
+  return group.rows
+    .map((row, i) => ({ row, place: placeOf(row), i }))
+    .sort((a, b) => a.place - b.place || a.row.position - b.row.position || a.i - b.i)
+    .map(({ row, place }) => ({
+      row,
+      place,
+      shared: locked ? (counts.get(place) ?? 0) > 1 : row.tied,
+    }));
 }
