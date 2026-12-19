@@ -512,6 +512,41 @@ describe('redraws', () => {
     expect(new Set(live.map((f) => f.drawRevision))).toEqual(new Set([3]));
   });
 
+  it('a redraw retires the byes of the old revision too; only the new revision is live (13 entries)', async () => {
+    const org = await organizer();
+    await seedingCompetition(org, 13);
+    await publishSeeds(org);
+    expect((await runDraw(org)).status).toBe(200);
+    const oldByes = await h.db.select().from(fixtures).where(eq(fixtures.status, 'bye'));
+    expect(oldByes).toHaveLength(3);
+    const reviewer = await moderator(h);
+    const req = await post(org, `/competitions/${SLUG}/redraw-requests`, {
+      reason: 'The entry list was corrected before play',
+    });
+    await stepUp(reviewer);
+    const ok = await post(reviewer, `/admin/redraw-requests/${req.body.id}/approve`, {
+      reason: REASON,
+    });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    const all = await h.db.select().from(fixtures);
+    const old = all.filter((f) => f.drawRevision === 1);
+    expect(old).toHaveLength(15);
+    expect(old.every((f) => f.status === 'retired' && f.retiredByRevision === 2)).toBe(true);
+    const current = all.filter((f) => f.retiredAt === null);
+    expect(current.every((f) => f.drawRevision === 2)).toBe(true);
+    expect(current.filter((f) => f.status === 'bye')).toHaveLength(3);
+    const [stage] = (await get(`/competitions/${SLUG}/draw`)).body.stages;
+    expect(stage.authoritativeDrawRevision).toBe(2);
+    expect(stage.fixtures).toHaveLength(15);
+    // A final or void fixture still never changes status (trigger), and a live bye only retires.
+    await expect(
+      h.db
+        .update(fixtures)
+        .set({ status: 'scheduled' })
+        .where(eq(fixtures.id, current.find((f) => f.status === 'bye')!.id)),
+    ).rejects.toThrow();
+  });
+
   it('a rejected request changes nothing', async () => {
     const org = await organizer();
     await seedingCompetition(org, 4);

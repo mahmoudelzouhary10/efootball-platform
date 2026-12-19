@@ -324,31 +324,44 @@ export class AdvancementService implements OnModuleInit {
     const resultRevisions = Object.fromEntries(
       rows.filter(({ r }) => r).map(({ f, r }) => [f.id, r!.revision]),
     );
-    const blocks = new Map<number, string[]>();
+    // Each settled playoff's placing (plan §6.3): blocks are relative to the tied span, and the
+    // entries of one block share its place.
+    const placings = new Map<number, { start: number; entries: string[] }[]>();
     let open = 0;
     for (const tie of table.playoffsNeeded) {
       const p = await this.ensurePlayoff(tx, stage, groupNo, tie, resultRevisions);
       if (p.status === 'complete') {
-        const ordered = [...p.blocks!].sort((a, b) => a.start - b.start).flatMap((b) => b.entries);
-        blocks.set(tie.start, ordered);
+        placings.set(
+          tie.start,
+          [...p.blocks!].sort((a, b) => a.start - b.start),
+        );
       } else open += 1;
     }
     if (open) return { group: 'complete', playoffsOpen: open };
 
-    // Settled: the final order, with each playoff's placing in its span.
+    // Settled: the final order and ranks. Outside a contested span a tie stays shared (it decides
+    // nothing); inside one, each block's entries share `span start + block start`.
     const order: string[] = [];
+    const rankOf = new Map<string, number>();
     for (const row of table.rows) {
-      if (order.includes(row.entryId)) continue;
-      const placed = blocks.get(row.position);
-      if (placed) order.push(...placed);
-      else order.push(row.entryId);
+      if (rankOf.has(row.entryId)) continue;
+      const placing = placings.get(row.position);
+      if (placing) {
+        for (const b of placing) {
+          for (const entryId of b.entries) {
+            order.push(entryId);
+            rankOf.set(entryId, row.position + b.start);
+          }
+        }
+      } else {
+        order.push(row.entryId);
+        rankOf.set(row.entryId, row.position);
+      }
     }
-    for (const [i, entryId] of order.entries()) {
-      const row = table.rows.find((r) => r.entryId === entryId)!;
-      const contested = blocks.has(row.position);
+    for (const [entryId, rank] of rankOf) {
       await tx
         .update(standings)
-        .set({ finalRank: contested || !row.tied ? i + 1 : row.position })
+        .set({ finalRank: rank })
         .where(
           and(
             eq(standings.stageId, stage.id),
@@ -581,6 +594,9 @@ export class AdvancementService implements OnModuleInit {
         ),
       );
     for (const s of list) {
+      // A playoff stage completes only when its sporting procedure is resolved (advancePlayoff):
+      // finished games alone may still call for another round.
+      if (s.type === 'playoff') continue;
       const [{ open }] = (await tx
         .select({ open: sql<number>`count(*)::int` })
         .from(fixtures)
@@ -602,6 +618,11 @@ export class AdvancementService implements OnModuleInit {
           { locked: number },
         ];
         if (locked < groups) continue;
+        const [openPlayoff] = await tx
+          .select({ id: playoffs.id })
+          .from(playoffs)
+          .where(and(eq(playoffs.stageId, s.id), eq(playoffs.status, 'open')));
+        if (openPlayoff) continue;
       }
       await tx.update(stages).set({ status: 'completed' }).where(eq(stages.id, s.id));
     }

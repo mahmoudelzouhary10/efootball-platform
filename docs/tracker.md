@@ -23,7 +23,7 @@
 
 ## 2. Verified results
 
-**P03-07, 18 Dec 2026, on `feat/p03-07-advancement` (local, real Postgres 16 + Redis, pg-boss):** format, typecheck, drizzle check pass; API 405 / 405 (34 files; 9 in `advancement.int`). Migration `0020_advancement` (fixture results with revisions, advancement ledger, standing groups, standings cache, playoffs; `final` and `void` fixtures). Internal `ResultsService` (finalize, correct, void) and the `competitions.advance` job; public `GET competitions/:slug/standings`. Details: `docs/integration/p03-07.md`.
+**P03-07, 18 Dec 2026, on `feat/p03-07-advancement` (local, real Postgres 16 + Redis, pg-boss):** format, typecheck, drizzle check pass; API 409 / 409 (34 files; 12 in `advancement.int` and the 13-entry redraw with byes in `draws.int`: byes retire with an approved redraw, shared ranks inside playoff placings (four-way and five-way knockout fallback), playoff stages stay open until the procedure resolves). Migration `0020_advancement` (fixture results with revisions, advancement ledger, standing groups, standings cache, playoffs; `final` and `void` fixtures). Internal `ResultsService` (finalize, correct, void) and the `competitions.advance` job; public `GET competitions/:slug/standings`. Details: `docs/integration/p03-07.md`.
 
 - **Backlog (not blockers):** the competition's own `in_progress → completed` transition (stages already complete themselves); knockout result corrections reconciled against the ledger (refused in P03); a sweep that re-enqueues advance jobs for results without a ledger row (lost-job safety net).
 

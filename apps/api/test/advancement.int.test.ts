@@ -403,6 +403,133 @@ describe('league standings and playoffs', () => {
     expect(JSON.stringify(pub.body)).not.toMatch(/GID-/);
   });
 
+  /** Plays the open playoff fixtures with `winner(home, away)` until the playoff is settled. */
+  async function playOff(winner: (home: string, away: string) => string) {
+    for (let round = 0; round < 10; round += 1) {
+      const open = (await live()).filter(
+        (f) => f.stageType === 'playoff' && f.status === 'scheduled',
+      );
+      if (!open.length) return;
+      for (const f of open) {
+        const w = winner(f.homeEntryId!, f.awayEntryId!);
+        await fin(f, w === f.homeEntryId ? 1 : 0, w === f.homeEntryId ? 0 : 1);
+      }
+      await h.drainJobs();
+    }
+  }
+
+  it('a four-way title tie keeps shared ranks inside the playoff placing (plan §6.3)', async () => {
+    await drawn(4, { format: { type: 'round_robin', legs: 1 } });
+    for (const f of (await live()).filter((x) => x.stageType === 'round_robin')) await fin(f, 0, 0);
+    await h.drainJobs();
+    const [p] = await h.db.select().from(playoffs);
+    expect(p!.tiedEntries).toHaveLength(4);
+    const [A, B, C, D] = p!.tiedEntries as [string, string, string, string];
+    // D beats A, B and C; A beats B, B beats C, C beats A.
+    const beats: Record<string, string[]> = { [D]: [A, B, C], [A]: [B], [B]: [C], [C]: [A] };
+    await playOff((x, y) => (beats[x]?.includes(y) ? x : y));
+    const [group] = await h.db.select().from(standingGroups);
+    expect(group!.status).toBe('locked');
+    const rank = Object.fromEntries(
+      (await h.db.select().from(standings)).map((r) => [r.entryId, r.finalRank]),
+    );
+    expect([rank[D], rank[A], rank[B], rank[C]]).toEqual([1, 2, 2, 2]);
+    const pub = (await get(`/competitions/${SLUG}/standings`)).body.stages[0].groups[0].rows;
+    expect(
+      Object.fromEntries(
+        pub.map((r: { entryId: string; finalRank: number }) => [r.entryId, r.finalRank]),
+      ),
+    ).toEqual(rank);
+  });
+
+  it('a five-way title tie goes to the knockout fallback; the rest share one place', async () => {
+    await drawn(5, { format: { type: 'round_robin', legs: 1 } });
+    for (const f of (await live()).filter((x) => x.stageType === 'round_robin')) await fin(f, 1, 1);
+    await h.drainJobs();
+    const [p] = await h.db.select().from(playoffs);
+    expect(p!.tiedEntries).toHaveLength(5);
+    // The smaller id always wins its game.
+    await playOff((x, y) => (x < y ? x : y));
+    const [done] = await h.db.select().from(playoffs);
+    expect(done!.status).toBe('complete');
+    expect(
+      (
+        await h.db
+          .select()
+          .from(fixtures)
+          .innerJoin(stages, eq(stages.id, fixtures.stageId))
+          .where(eq(stages.type, 'playoff'))
+      ).every((r) => r.fixtures.status === 'final'),
+    ).toBe(true);
+    const table = await h.db.select().from(standings);
+    const ranks = table.map((r) => r.finalRank).sort();
+    expect(ranks).toEqual([1, 2, 2, 2, 2]);
+    expect(table.find((r) => r.finalRank === 1)!.entryId).toBe([...p!.tiedEntries].sort()[0]);
+  });
+
+  it('a cyclic three-way mini-league plays another round; the playoff stage stays open meanwhile', async () => {
+    await drawn(8, {
+      format: {
+        type: 'groups_knockout',
+        groupCount: 2,
+        groupLegs: 1,
+        qualifiersPerGroup: 2,
+        groupDraw: 'snake',
+      },
+    });
+    const all = await live();
+    const g1 = all.filter((f) => f.stageType === 'groups' && f.groupNo === 1);
+    const g2 = all.filter((f) => f.stageType === 'groups' && f.groupNo === 2);
+    const ids = [...new Set(g1.flatMap((f) => [f.homeEntryId!, f.awayEntryId!]))].sort();
+    const [A, B, C, D] = ids as [string, string, string, string];
+    const g1Beats: Record<string, string[]> = { [A]: [B, D], [B]: [C, D], [C]: [A, D] };
+    for (const f of g1) {
+      const w = g1Beats[f.homeEntryId!]?.includes(f.awayEntryId!) ? f.homeEntryId : f.awayEntryId;
+      await fin(f, w === f.homeEntryId ? 1 : 0, w === f.homeEntryId ? 0 : 1);
+    }
+    const decide = (f: Fx) => (f.homeEntryId! < f.awayEntryId! ? fin(f, 1, 0) : fin(f, 0, 1));
+    const [lastB, ...restB] = g2;
+    for (const f of restB) await decide(f);
+    await h.drainJobs();
+    const [p] = await h.db.select().from(playoffs);
+    expect([...p!.tiedEntries].sort()).toEqual([A, B, C]);
+    // First mini-league, cyclic again: A beats B, B beats C, C beats A.
+    const round1 = (await live()).filter((f) => f.stageType === 'playoff');
+    expect(round1).toHaveLength(3);
+    for (const f of round1) {
+      const w = g1Beats[f.homeEntryId!]?.includes(f.awayEntryId!) ? f.homeEntryId : f.awayEntryId;
+      await fin(f, w === f.homeEntryId ? 1 : 0, w === f.homeEntryId ? 0 : 1);
+    }
+    // An unrelated job (group 2's last result) runs before the playoff's own jobs.
+    await decide(lastB!);
+    expect(await advancement().apply(lastB!.id, 1, 'unrelated-first')).toBe('applied');
+    const playoffStage = async () =>
+      (await h.db.select().from(stages).where(eq(stages.id, p!.playoffStageId)))[0]!;
+    expect((await playoffStage()).status).toBe('in_progress');
+    expect((await h.db.select().from(stages)).find((s) => s.type === 'groups')!.status).toBe(
+      'in_progress',
+    );
+    await h.drainJobs();
+    // Still tied after round one: a second mini-league is scheduled; the stage stays open.
+    const round2 = (await live()).filter(
+      (f) => f.stageType === 'playoff' && f.status === 'scheduled',
+    );
+    expect(round2).toHaveLength(3);
+    expect((await playoffStage()).status).toBe('in_progress');
+    const [g1Row] = (await h.db.select().from(standingGroups)).filter((g) => g.groupNo === 1);
+    expect(g1Row!.status).toBe('complete');
+    // Round two settles it: A wins both, B beats C.
+    const r2Beats: Record<string, string[]> = { [A]: [B, C], [B]: [C] };
+    await playOff((x, y) => (r2Beats[x]?.includes(y) ? x : y));
+    expect((await playoffStage()).status).toBe('completed');
+    const locked = (await h.db.select().from(standingGroups)).find((g) => g.groupNo === 1)!;
+    expect(locked.status).toBe('locked');
+    expect(locked.finalOrder!.slice(0, 2)).toEqual([A, B]);
+    expect((await h.db.select().from(stages)).find((s) => s.type === 'groups')!.status).toBe(
+      'completed',
+    );
+  });
+
   it('a void fixture completes its group with no points; corrections follow revisions; stale jobs do nothing', async () => {
     await drawn(3, { format: { type: 'round_robin', legs: 1 } });
     const [f1, f2, f3] = (await live()).filter((f) => f.stageType === 'round_robin');

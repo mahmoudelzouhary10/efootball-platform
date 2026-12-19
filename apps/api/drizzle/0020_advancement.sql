@@ -127,8 +127,10 @@ BEGIN
   IF OLD.retired_at IS NOT NULL THEN
     RAISE EXCEPTION 'a retired fixture stays retired' USING ERRCODE = 'check_violation';
   END IF;
-  -- P03-07: a completed fixture stays completed (final, void and bye are terminal).
-  IF OLD.status IN ('final', 'void', 'bye') AND NEW.status <> OLD.status THEN
+  -- P03-07: a completed fixture stays completed. Final and void are terminal; a bye (which has no
+  -- result) may only be retired, by an approved redraw before any result exists.
+  IF NEW.status <> OLD.status
+     AND (OLD.status IN ('final', 'void') OR (OLD.status = 'bye' AND NEW.status <> 'retired')) THEN
     RAISE EXCEPTION 'a completed fixture stays completed' USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
