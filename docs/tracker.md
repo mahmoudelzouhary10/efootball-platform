@@ -2,11 +2,11 @@
 
 **Read this first in any new session.** It is the single place that says where the project stands. Update it at every meaningful milestone.
 
-- **Last updated:** 18 Dec 2026, by Claude.
+- **Last updated:** 19 Dec 2026, by Claude.
 - **Stage:** **Phase 02 complete on `main`.** P02-01 to P02-05 merged at `1c6cd8c` (PR #2, O-124); **P02-06 merged at `a9a80f2` (PR #4, 17 Dec 2026, owner's conditional approval, every condition checked first).** CI passed on `main` (`check` and `docker-dev-env`, e2e 83/83). Not deployed.
   - **Game ID privacy merged at `c9e71e7` (PR #5, 18 Dec 2026, owner's conditional approval, every condition checked first).** Public profiles and rosters show the verification status only. See `integration/game-id-privacy.md`.
   - **Phase 03 decisions approved 18 Dec 2026:** O-16 B, O-13 C (player-only score authority), O-9 B, and the plan's section 13 (pilot caps, roster lock, ranking and sporting playoffs). The **Phase 03 plan** (`roadmap/phase-03-plan.md`) is approved in direction with the owner's corrections. **Only P03-01 (the pure competition-engine package) is authorized**; every implementation PR needs the owner's approval before merging, and P03-02 needs its own authorization.
-  - **Phase 03 plan `7f96853` (PR #6), P03-01 `bec1c42` (PR #7), P03-02 `250325b` (PR #8), P03-03 `b592b76` (PR #9, with the notice-delivery, step-up and last-referee fixes), P03-04 `7bd7a61` (PR #10, with the check-in fairness and late-registration notice fixes), P03-05 `5222b9d` (PR #11, with the roster-deadline and reservation-release fixes), P03-06 `ea83ce7` (PR #12, with the format, pending-registration and redraw-independence fixes) merged.** **P03-07** (results, advancement, standings) is on `feat/p03-07-advancement`, in its own draft PR, **not merged**. P03-08 is not started.
+  - **Phase 03 plan `7f96853` (PR #6), P03-01 `bec1c42` (PR #7), P03-02 `250325b` (PR #8), P03-03 `b592b76` (PR #9, with the notice-delivery, step-up and last-referee fixes), P03-04 `7bd7a61` (PR #10, with the check-in fairness and late-registration notice fixes), P03-05 `5222b9d` (PR #11, with the roster-deadline and reservation-release fixes), P03-06 `ea83ce7` (PR #12, with the format, pending-registration and redraw-independence fixes) merged.** **P03-07** (results, advancement, standings; PR #13, with the bye-redraw, shared-rank and playoff-completion fixes) is ready to merge (CI green on `cc4b21c`, clean, current with `main`), but **the merge was blocked by this session's permission check and is waiting for the owner**. **P03-08** (the competition web experience) is on `feat/p03-08-competition-web`, stacked on P03-07, in its own draft PR, **not merged**. Phase 04 is not started.
   - O-1 approved on 17 Dec 2026: Direction D v2 with the owner's corrections, applied on `design/exploration` (`design/d2`, not merged).
   - Draft PR #3 (an earlier tracker update) is left untouched; this branch supersedes its content.
 - **Owner decisions approved on 16 Dec 2026:** O-4 (sequence), O-45 (pg-boss, after the transactional test passed), O-111 with O-40 and O-11 (governance Model A, MFA, owner role), O-8 (roles added progressively), and all 13 Phase 01 tasks.
@@ -16,12 +16,16 @@
 | Item                  | Value                                                                                                                                                                                                                                                                                          |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Production branch     | `main` at **`b592b76`**: P03-03 merged on 18 Dec 2026 (PR #9). P03-02 `250325b` (PR #8), P03-01 `bec1c42` (PR #7), Phase 03 plan `7f96853` (PR #6), Game ID privacy `c9e71e7` (PR #5), P02-06 `a9a80f2` (PR #4), P02-01 to P02-05 `1c6cd8c` (PR #2), Phase 01 `c755122` (PR #1). Not deployed. |
-| Implementation branch | `feat/p03-07-advancement`, from `ea83ce7`: P03-07. Draft PR, not merged.                                                                                                                                                                                                                       |
+| Implementation branch | `feat/p03-08-competition-web`, on `feat/p03-07-advancement` (`cc4b21c`): P03-08. Draft PR, not merged.                                                                                                                                                                                         |
 | Design branch         | `design/exploration`: directions A to D, D v2 and its corrections. Never merged.                                                                                                                                                                                                               |
 | Documentation branch  | None open. `docs/phase-03-plan` merged as PR #6.                                                                                                                                                                                                                                               |
 | Deployed              | Nothing. No paid service is active.                                                                                                                                                                                                                                                            |
 
 ## 2. Verified results
+
+**P03-08, 19 Dec 2026, on `feat/p03-08-competition-web` (local: built API and web app, real Postgres 16 + Redis, Chrome):** format, typecheck, drizzle check pass; API 411 / 411 (35 files; 2 new in `participation.int`); web unit 15 / 15; e2e: the full suite on both projects ran 93 passed, 10 skipped, 1 failed (a draw clicked before the page refreshed after publishing the seeds; the draw form now appears only once the seeds are published), then `competitions.spec` 9 passed, 5 skipped (journeys run on the desktop project only) after the fix. Screens: discovery, competition page with "You in this competition", bracket, standings and playoffs, fixtures, entrants, rules and draw publication, clan entry, wizard, organizer dashboard, decision queues. API additions: `GET competitions/:slug/participation`, `POST competitions/preview`, public `ruleHistory`, clan crest in entries. Details: `docs/integration/p03-08.md`.
+
+- **Backlog (not blockers):** a competitions module on the home page and dashboard; competition cover art upload; an admin list of pending capacity reviews; pause and resume in the dashboard; real-device checks (Android, iPhone safe area, low-end fonts).
 
 **P03-07, 18 Dec 2026, on `feat/p03-07-advancement` (local, real Postgres 16 + Redis, pg-boss):** format, typecheck, drizzle check pass; API 409 / 409 (34 files; 12 in `advancement.int` and the 13-entry redraw with byes in `draws.int`: byes retire with an approved redraw, shared ranks inside playoff placings (four-way and five-way knockout fallback), playoff stages stay open until the procedure resolves). Migration `0020_advancement` (fixture results with revisions, advancement ledger, standing groups, standings cache, playoffs; `final` and `void` fixtures). Internal `ResultsService` (finalize, correct, void) and the `competitions.advance` job; public `GET competitions/:slug/standings`. Details: `docs/integration/p03-07.md`.
 
@@ -198,9 +202,23 @@ Not verified here: the CI `docker-dev-env` job (no Docker in this workspace), Li
 
 ## 7. Next recommended action
 
-1. The owner reviews the P03-07 draft PR. No merge and no P03-08 without the owner's approval.
-2. The owner decides the pending proposals (O-123, O-125 to O-128) and confirms O-18 and O-106.
-3. Each later Phase 03 PR starts only with the owner's explicit approval, as in the plan §10.
+1. The owner merges PR #13 (P03-07) or allows the merge; then P03-08 is rebased onto `main` and its PR retargeted.
+2. The owner reviews the P03-08 draft PR. No merge and no Phase 04 without the owner's approval.
+
+### Phase 03 completion assessment (19 Dec 2026)
+
+| Package                                                    | State                                                |
+| ---------------------------------------------------------- | ---------------------------------------------------- |
+| P03-01 competition engine                                  | Merged (`bec1c42`)                                   |
+| P03-02 competitions, rule versions, staff, capacity review | Merged (`250325b`)                                   |
+| P03-03 open registration, rule exceptions, notices         | Merged (`b592b76`)                                   |
+| P03-04 individual registration, waiting list, check-in     | Merged (`7bd7a61`)                                   |
+| P03-05 clan entries, rosters, captains, departures         | Merged (`5222b9d`)                                   |
+| P03-06 seeding, draws, fixtures, redraws                   | Merged (`ea83ce7`)                                   |
+| P03-07 results, advancement, standings, playoffs           | Done and green; merge waiting for the owner (PR #13) |
+| P03-08 competition web experience                          | Done; draft PR, not merged                           |
+
+Genuinely unfinished after Phase 03: no result can enter the system until P05 (result reporting and confirmation; P03 only has the internal interface), so a real competition stops at the draw in production; the competition's own `in_progress → completed` transition and archive; knockout result corrections (P07); sweeps for registration opening and closing, the scheduled roster lock and check-in reminders (all manual actions now); a re-enqueue sweep for results without a ledger row; disqualification and penalties; in-app and push notices (P04); real-device testing. 2. The owner decides the pending proposals (O-123, O-125 to O-128) and confirms O-18 and O-106. 3. Each later Phase 03 PR starts only with the owner's explicit approval, as in the plan §10.
 
 ## 8. How to run Phase 01 locally
 

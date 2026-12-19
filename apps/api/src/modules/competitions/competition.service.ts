@@ -4,6 +4,7 @@ import {
   appointCompetitionStaffSchema,
   CompetitionListResponse,
   CompetitionManageResponse,
+  CompetitionPreviewResponse,
   CompetitionResponse,
   CompetitionRules,
   CompetitionSummary,
@@ -141,6 +142,41 @@ export class CompetitionService {
   }
 
   // ── changes ────────────────────────────────────────────────────────────────
+
+  /** The wizard's preview: every check of `create` except the unique slug; nothing is written. */
+  async preview(
+    auth: AuthContext,
+    raw: CreateCompetitionInput,
+  ): Promise<CompetitionPreviewResponse> {
+    const input: CreateParsed = createCompetitionSchema.parse(raw);
+    const organizer = await this.activeOrganizer(auth, this.db);
+    this.checkTierRights(organizer, input.isOfficial, input.isRated, input.visibility);
+    const rules = withRanking(input.rules);
+    const check = validateRules(
+      rules,
+      input.entryType,
+      engineTier(input.isOfficial, organizer.tier),
+    );
+    validateSchedule(
+      input.entryType,
+      rules,
+      new Date(input.registrationOpensAt),
+      new Date(input.registrationClosesAt),
+      input.rosterLockAt ? new Date(input.rosterLockAt) : null,
+      input.entryCheckInOpensAt ? new Date(input.entryCheckInOpensAt) : null,
+      input.entryCheckInClosesAt ? new Date(input.entryCheckInClosesAt) : null,
+    );
+    const p = check.projection;
+    return {
+      capacityReview: check.capacityReview === 'required' ? 'required' : 'not_needed',
+      projection: {
+        rounds: p.rounds,
+        fixtures: p.fixtures,
+        games: p.games,
+        maxFixturesPerEntry: p.maxFixturesPerEntry,
+      },
+    };
+  }
 
   async create(auth: AuthContext, raw: CreateCompetitionInput): Promise<CompetitionManageResponse> {
     const input: CreateParsed = createCompetitionSchema.parse(raw);
@@ -1120,6 +1156,11 @@ export class CompetitionService {
           eq(competitionRuleVersions.versionNo, c.currentRuleVersionNo!),
         ),
       );
+    const versions = await executor
+      .select()
+      .from(competitionRuleVersions)
+      .where(eq(competitionRuleVersions.competitionId, c.id))
+      .orderBy(asc(competitionRuleVersions.versionNo));
     return {
       ...this.summary(c, organizer.username, organizer.tier),
       version: c.version,
@@ -1128,6 +1169,14 @@ export class CompetitionService {
         rules: v!.rules as unknown as CompetitionRules,
         createdAt: v!.createdAt.toISOString(),
       },
+      ruleHistory: versions
+        .filter((x) => x.versionNo <= c.currentRuleVersionNo!)
+        .map((x, i, all) => ({
+          versionNo: x.versionNo,
+          changelog: x.changelog,
+          createdAt: x.createdAt.toISOString(),
+          critical: i === 0 || x.criticalHash !== all[i - 1]!.criticalHash,
+        })),
     };
   }
 
@@ -1139,11 +1188,6 @@ export class CompetitionService {
     executor: DbExecutor,
   ): Promise<CompetitionManageResponse> {
     const base = await this.full(c, organizer, executor);
-    const versions = await executor
-      .select()
-      .from(competitionRuleVersions)
-      .where(eq(competitionRuleVersions.competitionId, c.id))
-      .orderBy(asc(competitionRuleVersions.versionNo));
     const names = staff.length
       ? await executor
           .select({ id: users.id, username: users.username })
@@ -1176,12 +1220,6 @@ export class CompetitionService {
       capacityReview: c.capacityReview,
       cancelReason: c.cancelReason,
       projection,
-      ruleHistory: versions.map((v, i) => ({
-        versionNo: v.versionNo,
-        changelog: v.changelog,
-        createdAt: v.createdAt.toISOString(),
-        critical: i === 0 || v.criticalHash !== versions[i - 1]!.criticalHash,
-      })),
       staff: staff.map((s) => ({
         id: s.id,
         username: names.find((n) => n.id === s.userId)?.username ?? '',

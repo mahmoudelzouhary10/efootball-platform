@@ -1,18 +1,19 @@
 'use client';
 
-import { Gauge, Home, LayoutDashboard, LogIn, Shield, type LucideIcon } from 'lucide-react';
+import { Gauge, Home, LayoutDashboard, LogIn, Shield, Trophy, type LucideIcon } from 'lucide-react';
 import { useTranslations } from '@/lib/copy';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cx } from './ui';
 
 export interface NavItem {
-  href: '/' | '/clans' | '/dashboard' | '/admin' | '/login';
-  key: 'home' | 'clans' | 'dashboard' | 'admin' | 'login';
+  href: '/' | '/competitions' | '/clans' | '/dashboard' | '/admin' | '/login';
+  key: 'home' | 'competitions' | 'clans' | 'dashboard' | 'admin' | 'login';
 }
 
 const ICONS: Record<NavItem['key'], LucideIcon> = {
   home: Home,
+  competitions: Trophy,
   clans: Shield,
   dashboard: LayoutDashboard,
   admin: Gauge,

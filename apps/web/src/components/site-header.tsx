@@ -8,6 +8,7 @@ import { buttonClass } from './ui';
 function navItems(user: MeResponse | null): NavItem[] {
   const items: NavItem[] = [
     { href: '/', key: 'home' },
+    { href: '/competitions', key: 'competitions' },
     { href: '/clans', key: 'clans' },
   ];
   if (user) items.push({ href: '/dashboard', key: 'dashboard' });
