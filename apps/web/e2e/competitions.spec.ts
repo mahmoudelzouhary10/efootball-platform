@@ -253,6 +253,7 @@ test('full competition: the waiting list, promotion on withdrawal, manual approv
   await oCtx.close();
 });
 
+/** Clan names and tags are unique, so callers build both from a fresh tag (safe on a retry). */
 async function makeClan(tag: string, name: string, leader: string, members: string[]) {
   const [c] = await e2eSql(
     `INSERT INTO clans (name, tag, description, contact_url) VALUES ($1, $2, 'A clan', 'https://example.com/c') RETURNING id`,
@@ -297,7 +298,7 @@ test('clan competition: the leader registers a roster, names a captain, and the 
   const tag = uniqueTag();
   await makeClan(
     tag,
-    'فرسان النيل الذهبية للعبة',
+    `فرسان النيل الذهبية ${tag}`,
     leader,
     mates.map((m) => m.username),
   );
@@ -306,7 +307,7 @@ test('clan competition: the leader registers a roster, names a captain, and the 
   for (let k = 0; k < 2; k += 1) {
     const [l, m1, m2] = await players(`oc${k}`, 3);
     const t2 = uniqueTag();
-    await makeClan(t2, `Rival Clan ${k + 1}`, l!.username, [m1!.username, m2!.username]);
+    await makeClan(t2, `Rival Clan ${t2}`, l!.username, [m1!.username, m2!.username]);
     others.push({ l: l!, tag: t2, roster: [m1!.username, m2!.username] });
   }
 
