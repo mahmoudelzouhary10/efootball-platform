@@ -22,6 +22,7 @@ import {
   runDrawSchema,
   RunDrawInput,
   CompetitionDrawResponse,
+  CompetitionStandingsResponse,
   RedrawRequestItem,
   registerClanSchema,
   RegisterClanInput,
@@ -521,6 +522,13 @@ export class CompetitionController {
   @Get('competitions/:slug/draw')
   drawView(@Param('slug') slug: string): Promise<CompetitionDrawResponse> {
     return this.draws.publicDraw(slug);
+  }
+
+  /** Public: standings from finalized results only, playoffs and current results. */
+  @Public()
+  @Get('competitions/:slug/standings')
+  standingsView(@Param('slug') slug: string): Promise<CompetitionStandingsResponse> {
+    return this.draws.publicStandings(slug);
   }
 
   @Post('competitions/:slug/redraw-requests')

@@ -422,6 +422,7 @@ export type RunDrawInput = z.infer<typeof runDrawSchema>;
 export type FixtureSourceItem =
   | { entry: string }
   | { winner_of: string }
+  | { loser_of: string }
   | { group_rank: [string, number, number] }
   | { bye: true };
 
@@ -432,7 +433,7 @@ export interface FixtureItem {
   groupNo: number;
   position: number;
   leg: number;
-  status: 'awaiting_sources' | 'scheduled' | 'bye' | 'retired';
+  status: 'awaiting_sources' | 'scheduled' | 'bye' | 'final' | 'void' | 'retired';
   home: string | null;
   away: string | null;
   homeSource: FixtureSourceItem;
@@ -457,7 +458,7 @@ export interface DrawItem {
 export interface StageItem {
   id: string;
   order: number;
-  type: 'single_elimination' | 'round_robin' | 'groups' | 'knockout';
+  type: 'single_elimination' | 'round_robin' | 'groups' | 'knockout' | 'playoff';
   status: 'pending' | 'drawn' | 'in_progress' | 'completed';
   config: Record<string, unknown>;
   authoritativeDrawRevision: number | null;
@@ -481,4 +482,66 @@ export interface RedrawRequestItem {
   status: 'pending' | 'approved' | 'rejected' | 'withdrawn';
   decisionReason: string | null;
   createdAt: string;
+}
+
+// ── Results and standings (P03-07) ────────────────────────────────────────
+
+/** The current authoritative result of a fixture (no route writes it in P03). */
+export interface FixtureResultItem {
+  fixtureId: string;
+  revision: number;
+  outcome: 'home' | 'away' | 'draw';
+  homeScore: number;
+  awayScore: number;
+  /** Clans: shown only; never decides an encounter or a standing. */
+  homeGameGoals: number | null;
+  awayGameGoals: number | null;
+  source: 'mutual_confirmation' | 'official_ruling' | 'encounter_aggregate';
+  finalizedAt: string;
+}
+
+export interface StandingRowItem {
+  entryId: string;
+  name: string;
+  position: number;
+  tied: boolean;
+  finalRank: number | null;
+  played: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  scoreFor: number;
+  scoreAgainst: number;
+  difference: number;
+  points: number;
+}
+
+export interface PlayoffItem {
+  id: string;
+  spanStart: number;
+  entries: string[];
+  classes: string[];
+  stageId: string;
+  randomness: string;
+  status: 'open' | 'complete';
+  blocks: { start: number; entries: string[]; class: string }[] | null;
+}
+
+export interface StandingGroupItem {
+  groupNo: number;
+  status: 'open' | 'complete' | 'locked';
+  provisional: boolean;
+  rows: StandingRowItem[];
+  playoffs: PlayoffItem[];
+}
+
+export interface CompetitionStandingsResponse {
+  stages: {
+    id: string;
+    order: number;
+    type: string;
+    status: string;
+    groups: StandingGroupItem[];
+  }[];
+  results: FixtureResultItem[];
 }

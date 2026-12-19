@@ -1545,7 +1545,7 @@ export const competitionStaff = pgTable(
 
 // ── Stages, draws and fixtures (P03-06) ─────────────────────────────────────
 
-export type StageType = 'single_elimination' | 'round_robin' | 'groups' | 'knockout';
+export type StageType = 'single_elimination' | 'round_robin' | 'groups' | 'knockout' | 'playoff';
 export type StageStatus = 'pending' | 'drawn' | 'in_progress' | 'completed';
 
 export const stages = pgTable(
@@ -1566,7 +1566,7 @@ export const stages = pgTable(
     uniqueIndex('uq_stage_order').on(t.competitionId, t.order),
     check(
       'ck_stage_type',
-      sql`${t.type} IN ('single_elimination', 'round_robin', 'groups', 'knockout')`,
+      sql`${t.type} IN ('single_elimination', 'round_robin', 'groups', 'knockout', 'playoff')`,
     ),
     check('ck_stage_status', sql`${t.status} IN ('pending', 'drawn', 'in_progress', 'completed')`),
     check(
@@ -1657,12 +1657,13 @@ export const draws = pgTable(
   ],
 );
 
-export type FixtureStatus = 'awaiting_sources' | 'scheduled' | 'bye' | 'retired';
+export type FixtureStatus = 'awaiting_sources' | 'scheduled' | 'bye' | 'final' | 'void' | 'retired';
 
 /** A fixture's side: an entry, the winner of another fixture, a group place, or a bye. */
 export type FixtureSource =
   | { entry: string }
   | { winner_of: string }
+  | { loser_of: string }
   | { group_rank: [string, number, number] }
   | { bye: true };
 
@@ -1689,6 +1690,10 @@ export const fixtures = pgTable(
     windowClosesAt: timestamp('window_closes_at', { withTimezone: true }).notNull(),
     retiredAt: timestamp('retired_at', { withTimezone: true }),
     retiredByRevision: smallint('retired_by_revision'),
+    /** League and group fixtures only, by staff under the published policy: no points for anyone. */
+    voidReason: text('void_reason'),
+    voidedBy: uuid('voided_by').references(() => users.id, { onDelete: 'set null' }),
+    voidedAt: timestamp('voided_at', { withTimezone: true }),
     version: integer('version').notNull().default(1),
     createdAt: createdAt(),
   },
@@ -1701,7 +1706,7 @@ export const fixtures = pgTable(
     index('ix_fixtures_away').on(t.awayEntryId),
     check(
       'ck_fixture_status',
-      sql`${t.status} IN ('awaiting_sources', 'scheduled', 'bye', 'retired')`,
+      sql`${t.status} IN ('awaiting_sources', 'scheduled', 'bye', 'final', 'void', 'retired')`,
     ),
     check(
       'ck_fixture_sides',
@@ -1713,13 +1718,184 @@ export const fixtures = pgTable(
     ),
     check(
       'ck_fixture_scheduled',
-      sql`${t.status} <> 'scheduled' OR (${t.homeEntryId} IS NOT NULL AND ${t.awayEntryId} IS NOT NULL)`,
+      sql`${t.status} NOT IN ('scheduled', 'final', 'void') OR (${t.homeEntryId} IS NOT NULL AND ${t.awayEntryId} IS NOT NULL)`,
     ),
     check(
       'ck_fixture_retired',
       sql`(${t.status} = 'retired') = (${t.retiredAt} IS NOT NULL AND ${t.retiredByRevision} IS NOT NULL)`,
     ),
     check('ck_fixture_window', sql`${t.windowClosesAt} > ${t.windowOpensAt}`),
+    check(
+      'ck_fixture_void',
+      sql`(${t.status} = 'void') = (${t.voidReason} IS NOT NULL AND ${t.voidedAt} IS NOT NULL)`,
+    ),
     check('ck_fixture_numbers', sql`${t.round} >= 1 AND ${t.groupNo} >= 0 AND ${t.position} >= 1`),
+  ],
+);
+
+// ── Results, advancement and standings (P03-07) ─────────────────────────────
+
+export type ResultSource = 'mutual_confirmation' | 'official_ruling' | 'encounter_aggregate';
+
+/**
+ * Authoritative finalized results, written only by the finalization service. Revisioned: exactly
+ * one current revision per fixture; rows are never edited except `is_current` turning false when a
+ * later revision supersedes it.
+ */
+export const fixtureResults = pgTable(
+  'fixture_results',
+  {
+    fixtureId: uuid('fixture_id')
+      .notNull()
+      .references(() => fixtures.id, { onDelete: 'restrict' }),
+    revision: smallint('revision').notNull(),
+    isCurrent: boolean('is_current').notNull(),
+    outcome: text('outcome').$type<'home' | 'away' | 'draw'>().notNull(),
+    /** Individuals: goals. Clans: individual games won (the only clan figure that counts). */
+    homeScore: smallint('home_score').notNull(),
+    awayScore: smallint('away_score').notNull(),
+    /** Clans only, shown and never used to decide an encounter or a standing. */
+    homeGameGoals: smallint('home_game_goals'),
+    awayGameGoals: smallint('away_game_goals'),
+    source: text('source').$type<ResultSource>().notNull(),
+    sourceRef: text('source_ref').notNull(),
+    ruleVersionNo: integer('rule_version_no').notNull(),
+    finalizedBy: uuid('finalized_by').references(() => users.id, { onDelete: 'set null' }),
+    finalizedAt: timestamp('finalized_at', { withTimezone: true }).notNull(),
+    supersedeReason: text('supersede_reason'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.fixtureId, t.revision] }),
+    uniqueIndex('uq_fixture_result_current')
+      .on(t.fixtureId)
+      .where(sql`${t.isCurrent}`),
+    check('ck_result_revision', sql`${t.revision} >= 1`),
+    check('ck_result_outcome', sql`${t.outcome} IN ('home', 'away', 'draw')`),
+    check(
+      'ck_result_source',
+      sql`${t.source} IN ('mutual_confirmation', 'official_ruling', 'encounter_aggregate')`,
+    ),
+    check('ck_result_scores', sql`${t.homeScore} >= 0 AND ${t.awayScore} >= 0`),
+    check(
+      'ck_result_consistent',
+      sql`(${t.outcome} <> 'draw' OR ${t.homeScore} = ${t.awayScore})
+        AND (${t.outcome} <> 'home' OR ${t.homeScore} >= ${t.awayScore})
+        AND (${t.outcome} <> 'away' OR ${t.awayScore} >= ${t.homeScore})`,
+    ),
+    check('ck_result_correction', sql`(${t.revision} = 1) = (${t.supersedeReason} IS NULL)`),
+  ],
+);
+
+/** The exactly-once guard: one row per (fixture, result revision) applied. Revision 0 = void. */
+export const advancementLedger = pgTable(
+  'advancement_ledger',
+  {
+    fixtureId: uuid('fixture_id')
+      .notNull()
+      .references(() => fixtures.id, { onDelete: 'restrict' }),
+    resultRevision: smallint('result_revision').notNull(),
+    appliedAt: timestamp('applied_at', { withTimezone: true }).notNull(),
+    jobId: text('job_id').notNull(),
+    downstream: jsonb('downstream').$type<Record<string, unknown>>().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.fixtureId, t.resultRevision] }),
+    check('ck_ledger_revision', sql`${t.resultRevision} >= 0`),
+  ],
+);
+
+/** One row per league or group: the lock target for its standings and its completion. */
+export const standingGroups = pgTable(
+  'standing_groups',
+  {
+    stageId: uuid('stage_id')
+      .notNull()
+      .references(() => stages.id, { onDelete: 'cascade' }),
+    groupNo: smallint('group_no').notNull(),
+    /** open → complete (every fixture final or void) → locked (ties resolved, places final). */
+    status: text('status').$type<'open' | 'complete' | 'locked'>().notNull().default('open'),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    lockedAt: timestamp('locked_at', { withTimezone: true }),
+    /** Final order once locked (entry ids, best first). */
+    finalOrder: jsonb('final_order').$type<string[]>(),
+    version: integer('version').notNull().default(1),
+  },
+  (t) => [
+    primaryKey({ columns: [t.stageId, t.groupNo] }),
+    check('ck_standing_group_status', sql`${t.status} IN ('open', 'complete', 'locked')`),
+    check(
+      'ck_standing_group_locked',
+      sql`(${t.status} = 'locked') = (${t.lockedAt} IS NOT NULL AND ${t.finalOrder} IS NOT NULL)`,
+    ),
+  ],
+);
+
+/** Derived cache, rebuilt from current results on every change; never incremented. */
+export const standings = pgTable(
+  'standings',
+  {
+    stageId: uuid('stage_id')
+      .notNull()
+      .references(() => stages.id, { onDelete: 'cascade' }),
+    groupNo: smallint('group_no').notNull(),
+    entryId: uuid('entry_id')
+      .notNull()
+      .references(() => entries.id, { onDelete: 'restrict' }),
+    /** The engine's position (tied entries share the first of their block). */
+    position: smallint('position').notNull(),
+    tied: boolean('tied').notNull(),
+    /** The settled place once the group is locked (after any playoff). */
+    finalRank: smallint('final_rank'),
+    played: smallint('played').notNull(),
+    won: smallint('won').notNull(),
+    drawn: smallint('drawn').notNull(),
+    lost: smallint('lost').notNull(),
+    scoreFor: smallint('score_for').notNull(),
+    scoreAgainst: smallint('score_against').notNull(),
+    difference: smallint('difference').notNull(),
+    points: smallint('points').notNull(),
+    provisional: boolean('provisional').notNull(),
+    computedAt: timestamp('computed_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.stageId, t.groupNo, t.entryId] })],
+);
+
+/** A sporting playoff for one consequential tie; its games are the fixtures of its own stage. */
+export const playoffs = pgTable(
+  'playoffs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    stageId: uuid('stage_id')
+      .notNull()
+      .references(() => stages.id, { onDelete: 'cascade' }),
+    groupNo: smallint('group_no').notNull(),
+    /** 1-based first position of the tied block, and its size. */
+    spanStart: smallint('span_start').notNull(),
+    spanSize: smallint('span_size').notNull(),
+    tiedEntries: jsonb('tied_entries').$type<string[]>().notNull(),
+    classes: jsonb('classes').$type<string[]>().notNull(),
+    playoffStageId: uuid('playoff_stage_id')
+      .notNull()
+      .references(() => stages.id, { onDelete: 'restrict' }),
+    /** Published: sets pairings only, never a place. */
+    randomness: text('randomness').notNull(),
+    /** The current result revisions the tie was computed from: fixture id → revision. */
+    createdFromResults: jsonb('created_from_results').$type<Record<string, number>>().notNull(),
+    status: text('status').$type<'open' | 'complete'>().notNull().default('open'),
+    /** The engine's placing once complete. */
+    blocks: jsonb('blocks').$type<{ start: number; entries: string[]; class: string }[]>(),
+    createdAt: createdAt(),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('uq_playoff_span').on(t.stageId, t.groupNo, t.spanStart),
+    uniqueIndex('uq_playoff_stage').on(t.playoffStageId),
+    check('ck_playoff_randomness', sql`${t.randomness} ~ '^[0-9a-f]{64}$'`),
+    check('ck_playoff_size', sql`${t.spanSize} >= 2 AND ${t.spanStart} >= 1`),
+    check('ck_playoff_status', sql`${t.status} IN ('open', 'complete')`),
+    check(
+      'ck_playoff_complete',
+      sql`(${t.status} = 'complete') = (${t.blocks} IS NOT NULL AND ${t.completedAt} IS NOT NULL)`,
+    ),
   ],
 );

@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
   CompetitionDrawResponse,
+  CompetitionStandingsResponse,
   CompetitionManageResponse,
   ErrorCode,
   FixtureItem,
@@ -24,8 +25,12 @@ import {
   entryClanSnapshots,
   entryRosterDepartures,
   entryRosterMembers,
+  fixtureResults,
   fixtures,
   playerProfiles,
+  playoffs,
+  standingGroups,
+  standings,
   redrawRequests,
   stages,
   users,
@@ -261,6 +266,7 @@ export class DrawService {
     const id = await this.db.transaction(async (tx) => {
       const { c, actor } = await this.competitionsSvc.lockForChange(auth, slug, tx, [...MANAGERS]);
       this.competitionsSvc.expectStatus(c, ['drawn']);
+      await this.expectNoResults(tx, c.id);
       const current = await this.currentRevision(tx, c.id);
       if (current >= MAX_REVISION) {
         throw new AppError(409, ErrorCode.REDRAW_LIMIT, 'This draw has had its two redraws');
@@ -354,8 +360,9 @@ export class DrawService {
         });
         return;
       }
-      // No match has started: the competition is still `drawn` (play starts in P05).
+      // No match has started: the competition is still `drawn`, and no fixture has a result.
       this.competitionsSvc.expectStatus(c, ['drawn']);
+      await this.expectNoResults(tx, c.id);
       const current = await this.currentRevision(tx, c.id);
       if (current !== req!.fromRevision) {
         throw new AppError(409, ErrorCode.COMPETITION_STALE, 'The draw changed since the request');
@@ -471,6 +478,102 @@ export class DrawService {
     };
   }
 
+  /**
+   * Public standings (P03-07): the cache rebuilt from current finalized results, group status,
+   * playoffs (with their published randomness), and every current result. No Game ID anywhere.
+   */
+  async publicStandings(slug: string): Promise<CompetitionStandingsResponse> {
+    const [c] = await this.db.select().from(competitions).where(eq(competitions.slug, slug));
+    if (!c || c.publishedAt === null) throw AppError.notFound();
+    const names = new Map((await this.entrantNames(c)).map((e) => [e.entryId, e.name]));
+    const stageRows = await this.db
+      .select()
+      .from(stages)
+      .where(eq(stages.competitionId, c.id))
+      .orderBy(asc(stages.order));
+    const out: CompetitionStandingsResponse = { stages: [], results: [] };
+    for (const s of stageRows) {
+      if (s.type !== 'round_robin' && s.type !== 'groups') continue;
+      const groupCount =
+        s.type === 'groups' ? Number((s.config as { groupCount?: number }).groupCount ?? 1) : 1;
+      const groupNos =
+        s.type === 'groups' ? Array.from({ length: groupCount }, (_, i) => i + 1) : [0];
+      const groupRows = await this.db
+        .select()
+        .from(standingGroups)
+        .where(eq(standingGroups.stageId, s.id));
+      const rows = await this.db
+        .select()
+        .from(standings)
+        .where(eq(standings.stageId, s.id))
+        .orderBy(asc(standings.groupNo), asc(standings.position), asc(standings.entryId));
+      const ps = await this.db.select().from(playoffs).where(eq(playoffs.stageId, s.id));
+      out.stages.push({
+        id: s.id,
+        order: s.order,
+        type: s.type,
+        status: s.status,
+        groups: groupNos.map((g) => {
+          const gr = groupRows.find((x) => x.groupNo === g);
+          const mine = rows.filter((r) => r.groupNo === g);
+          return {
+            groupNo: g,
+            status: gr?.status ?? 'open',
+            provisional: mine.length === 0 || mine.some((r) => r.provisional),
+            rows: mine.map((r) => ({
+              entryId: r.entryId,
+              name: names.get(r.entryId) ?? '',
+              position: r.position,
+              tied: r.tied,
+              finalRank: r.finalRank,
+              played: r.played,
+              won: r.won,
+              drawn: r.drawn,
+              lost: r.lost,
+              scoreFor: r.scoreFor,
+              scoreAgainst: r.scoreAgainst,
+              difference: r.difference,
+              points: r.points,
+            })),
+            playoffs: ps
+              .filter((p) => p.groupNo === g)
+              .map((p) => ({
+                id: p.id,
+                spanStart: p.spanStart,
+                entries: p.tiedEntries,
+                classes: p.classes,
+                stageId: p.playoffStageId,
+                randomness: p.randomness,
+                status: p.status,
+                blocks: p.blocks,
+              })),
+          };
+        }),
+      });
+    }
+    const stageIds = stageRows.map((s) => s.id);
+    if (stageIds.length) {
+      const results = await this.db
+        .select({ r: fixtureResults })
+        .from(fixtureResults)
+        .innerJoin(fixtures, eq(fixtures.id, fixtureResults.fixtureId))
+        .where(and(inArray(fixtures.stageId, stageIds), eq(fixtureResults.isCurrent, true)))
+        .orderBy(asc(fixtureResults.finalizedAt));
+      out.results = results.map(({ r }) => ({
+        fixtureId: r.fixtureId,
+        revision: r.revision,
+        outcome: r.outcome,
+        homeScore: r.homeScore,
+        awayScore: r.awayScore,
+        homeGameGoals: r.homeGameGoals,
+        awayGameGoals: r.awayGameGoals,
+        source: r.source,
+        finalizedAt: r.finalizedAt.toISOString(),
+      }));
+    }
+    return out;
+  }
+
   // ── helpers ────────────────────────────────────────────────────────────────
 
   private plan(inputs: DrawInputs, randomness: string, stageIds: string[]): PlannedStage[] {
@@ -527,6 +630,25 @@ export class DrawService {
             p.fixtures.map((f) => ({ ...f, stageId: stageIds[i]!, drawRevision: o.revision })),
           );
       }
+    }
+  }
+
+  /** A redraw is impossible once any fixture of the competition has a result or was voided. */
+  private async expectNoResults(tx: DbExecutor, competitionId: string): Promise<void> {
+    const [row] = await tx
+      .select({ id: fixtures.id })
+      .from(fixtures)
+      .innerJoin(stages, eq(stages.id, fixtures.stageId))
+      .leftJoin(fixtureResults, eq(fixtureResults.fixtureId, fixtures.id))
+      .where(
+        and(
+          eq(stages.competitionId, competitionId),
+          sql`(${fixtureResults.fixtureId} IS NOT NULL OR ${fixtures.status} = 'void')`,
+        ),
+      )
+      .limit(1);
+    if (row) {
+      throw new AppError(409, ErrorCode.COMPETITION_STATE, 'Results are recorded; no redraw');
     }
   }
 

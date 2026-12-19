@@ -31,6 +31,12 @@ function define<TData>(def: Omit<JobDefinition<TData>, '_data'>): JobDefinition<
 
 // ── payloads ─────────────────────────────────────────────────────────────────
 
+/** A finalized result revision (1, 2, …) or a void (revision 0) of one fixture. */
+export interface CompetitionAdvanceJob {
+  fixtureId: string;
+  revision: number;
+}
+
 /** Transactional emails. The worker builds the message (and any link token) from these facts. */
 export type EmailJob =
   | { kind: 'email_verification'; userId: string }
@@ -173,6 +179,19 @@ export const Jobs = {
     retryDelay: 30,
     retryBackoff: true,
     expireInSeconds: 60,
+    deadLetter: true,
+  }),
+  /**
+   * Applies one finalized result (or a void) to what depends on it: knockout slots, group
+   * standings, playoffs, qualification. Exactly once per (fixture, revision) by the advancement
+   * ledger; recomputes from current state, so duplicates and any order are safe.
+   */
+  competitionAdvance: define<CompetitionAdvanceJob>({
+    name: 'competitions.advance',
+    retryLimit: 10,
+    retryDelay: 5,
+    retryBackoff: true,
+    expireInSeconds: 120,
     deadLetter: true,
   }),
   /** Sends one rule-change notice; records provider acceptance or, after the last try, failure. */
