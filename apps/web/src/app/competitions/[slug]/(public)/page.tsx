@@ -20,6 +20,7 @@ import {
   resultMap,
   roundName,
   sourceText,
+  type Entrant,
 } from '@/lib/competition';
 import { getTranslations, type Translator } from '@/lib/copy';
 import type { Formatter } from '@/lib/time';
@@ -49,7 +50,7 @@ export default async function CompetitionOverview({ params }: Params) {
   const mine = fixturesOf(draw, myEntry?.id ?? null);
   const dt = (iso: string) =>
     format.dateTime(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' });
-  const panel = panelState(c, participation, myEntry, draw, standings, t, dt);
+  const panel = panelState(c, participation, myEntry, draw, standings, names, t, dt);
   const rules = c.rules.rules;
 
   const dates: [string, string | null][] = [
@@ -214,6 +215,7 @@ function panelState(
   entry: ManageEntryItem | null,
   draw: CompetitionDrawResponse | null,
   standings: CompetitionStandingsResponse | null,
+  names: Map<string, Entrant>,
   t: Translator,
   dt: (iso: string) => string,
 ): PanelState {
@@ -314,9 +316,8 @@ function panelState(
       const f = open.fixture;
       const opponentSrc = f.home === entry.id ? f.awaySource : f.homeSource;
       const opponentId = f.home === entry.id ? f.away : f.home;
-      const names = draw!.entrants;
       const opponent = opponentId
-        ? (names.find((e) => e.entryId === opponentId)?.name ?? '')
+        ? (names.get(opponentId)?.name ?? draw!.entrants.find((e) => e.entryId === opponentId)?.name ?? '')
         : sourceText(opponentSrc, fixtureById, stageById);
       return {
         ...common,

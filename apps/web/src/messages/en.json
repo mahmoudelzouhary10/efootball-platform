@@ -984,14 +984,14 @@
       "standingProvisional": "{where}: {place} so far (provisional).",
       "qualified": "Qualified: {where}, {place}.",
       "out": "{where}: finished {place}, not qualified.",
-      "finished": "{where}: finished {place}."
-    },
-    "fix": {
-      "signIn": "Log in",
-      "verifyEmail": "Confirm email",
-      "profile": "Create profile",
-      "gameId": "Verify Game ID",
-      "clan": "Find a clan"
+      "finished": "{where}: finished {place}.",
+      "fix": {
+        "signIn": "Log in",
+        "verifyEmail": "Confirm email",
+        "profile": "Create profile",
+        "gameId": "Verify Game ID",
+        "clan": "Find a clan"
+      }
     },
     "overview": {
       "yourFixtures": "Your fixtures",
